@@ -206,19 +206,40 @@
         </div>
     </div>
 
-    @if($matomoCommands)
+    @if($trackingRestore)
         {{--
-            The order was made in another browser (see App\Services\MatomoOrigin).
-            Queued here, before Google Tag Manager loads Matomo on
+            The order was made in another browser (see App\Services\TrackingOrigin).
+            This runs before Google Tag Manager loads the trackers on
             DOMContentLoaded, so the page view and the order below are
-            counted for the buyer's own visitor and campaign.
+            counted for the buyer's own visitor, campaign and ad click.
         --}}
         <script type="text/javascript">
             (function () {
-                var matomoOrigin = {!! json_encode($matomoCommands, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!};
+                var trackingRestore = {!! json_encode($trackingRestore, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!};
+
+                // Each cookie on the widest domain the browser accepts, which
+                // is where the trackers look for it (their "auto" domain).
+                var labels = location.hostname.split('.');
+                var domains = [];
+                for (var i = labels.length - 2; i >= 0; i--) {
+                    domains.push('; domain=' + labels.slice(i).join('.'));
+                }
+                domains.push('');
+
+                var secure = location.protocol === 'https:' ? '; Secure' : '';
+                for (var name in trackingRestore.cookies) {
+                    var pair = name + '=' + trackingRestore.cookies[name];
+                    for (var d = 0; d < domains.length; d++) {
+                        document.cookie = pair + '; path=/; max-age=7776000; SameSite=Lax' + secure + domains[d];
+                        if (('; ' + document.cookie + ';').indexOf('; ' + pair + ';') !== -1) {
+                            break;
+                        }
+                    }
+                }
+
                 window._paq = window._paq || [];
-                for (var i = 0; i < matomoOrigin.length; i++) {
-                    window._paq.push(matomoOrigin[i]);
+                for (var c = 0; c < trackingRestore.matomo.length; c++) {
+                    window._paq.push(trackingRestore.matomo[c]);
                 }
             })();
         </script>

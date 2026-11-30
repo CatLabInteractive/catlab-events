@@ -67,9 +67,9 @@ class OrderCheckout
         $order = $ticketCategory->createOrder($group, $waitingListAccessToken ?: null, $buyer);
         $order->is_guest_checkout = $guest;
 
-        // The thanks page often opens in another browser: remember which
-        // Matomo visitor made the order, and where that visitor came from.
-        $order->matomo_origin = MatomoOrigin::fromRequest(request());
+        // The thanks page often opens in another browser: remember the
+        // analytics identity (visitor, campaign, ad click) of this one.
+        $order->tracking_origin = TrackingOrigin::fromRequest(request());
 
         if ($ticketCategory->isFree()) {
             $order->save();

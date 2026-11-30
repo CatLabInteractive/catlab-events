@@ -5,11 +5,12 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Database\Migrations\Migration;
 
 /**
- * The Matomo visitor and source of the browser that made the order, kept
- * until the order is reported to Matomo (App\Services\MatomoOrigin): the
- * payment often ends in another browser than the one the buyer started in.
+ * The analytics identity (Matomo visitor and source, Google, Meta and Reddit
+ * cookies) of the browser that made the order, kept until the order is
+ * reported to the trackers (App\Services\TrackingOrigin): the payment often
+ * ends in another browser than the one the buyer started in.
  */
-class AddMatomoOriginToOrders extends Migration
+class AddTrackingOriginToOrders extends Migration
 {
     /**
      * Run the migrations.
@@ -20,7 +21,7 @@ class AddMatomoOriginToOrders extends Migration
     {
         Schema::table('orders', function (Blueprint $table) {
 
-            $table->text('matomo_origin')->nullable()->after('tracker_sent');
+            $table->text('tracking_origin')->nullable()->after('tracker_sent');
 
         });
     }
@@ -33,7 +34,7 @@ class AddMatomoOriginToOrders extends Migration
     public function down()
     {
         Schema::table('orders', function (Blueprint $table) {
-            $table->dropColumn('matomo_origin');
+            $table->dropColumn('tracking_origin');
         });
     }
 }
