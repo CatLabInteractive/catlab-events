@@ -253,6 +253,16 @@ class Order extends \CatLab\Charon\Laravel\Database\Model implements EuklesModel
     }
 
     /**
+     * The thanks page, scrolled to the block where teammates are invited.
+     *
+     * @return string
+     */
+    public function getInviteUrl(): string
+    {
+        return $this->getThanksUrl() . '#teamgenoten';
+    }
+
+    /**
      * @param bool $forceTrigger
      */
     public function synchronize($forceTrigger = false)

@@ -211,6 +211,9 @@ Route::group([
 // often opened on another device); both carry a per-order signature.
 Route::get('orders/{id}/sync', 'OrderController@sync');
 Route::get('orders/{id}/thanks', 'OrderController@thanks');
+// Same access rule as the thanks page: a login that may view the order, or the signature.
+Route::post('orders/{id}/invitations', 'OrderInvitationController@store');
+Route::post('orders/{id}/invitations/{invitation}/withdraw', 'OrderInvitationController@withdraw');
 Route::get('orders/{id}/calendar.ics', 'OrderController@calendar');
 
 Route::get('documents/nl/privacy', 'DocumentController@privacy');

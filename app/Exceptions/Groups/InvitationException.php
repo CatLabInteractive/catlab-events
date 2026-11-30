@@ -31,4 +31,44 @@ class InvitationException extends Exception
         $exception->reason = $reason;
         return $exception;
     }
+
+    /**
+     * The Dutch sentence for the person who tried to invite. One place, so
+     * the API and the thanks page say the same thing.
+     * @return string
+     */
+    public function userMessage(): string
+    {
+        switch ($this->reason) {
+            case self::RATE_LIMITED:
+                return 'Je hebt in korte tijd te veel uitnodigingen verstuurd. Probeer het over een uur opnieuw.';
+
+            case self::LIMIT:
+                return 'Er staan al ' . \App\Services\TeamInvitations::MAX_OPEN . ' uitnodigingen open voor dit team. Wacht tot iemand reageert of trek een uitnodiging in.';
+
+            case self::DUPLICATE:
+                return 'Dit e-mailadres is al uitgenodigd of is al lid van dit team.';
+
+            default:
+                return 'De uitnodiging kon niet verstuurd worden. Probeer het later opnieuw.';
+        }
+    }
+
+    /**
+     * @return int The HTTP status the API answers with.
+     */
+    public function httpStatus(): int
+    {
+        switch ($this->reason) {
+            case self::RATE_LIMITED:
+                return 429;
+
+            case self::LIMIT:
+            case self::DUPLICATE:
+                return 422;
+
+            default:
+                return 503;
+        }
+    }
 }

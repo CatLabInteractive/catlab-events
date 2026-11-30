@@ -193,6 +193,10 @@
             </ol>
         @endif
 
+        @if($invite)
+            @include('orders.blocks.invite')
+        @endif
+
         <div class="order-thanks-footer">
             @auth
                 <a href="{{ action('OrderController@view', [ $order->id ]) }}" class="btn btn-default">Bekijk je bestelling</a>

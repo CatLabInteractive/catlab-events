@@ -150,34 +150,6 @@ class GroupMemberController extends ResourceController
      */
     private function toHttpException(InvitationException $e): CharonHttpException
     {
-        switch ($e->reason) {
-            case InvitationException::RATE_LIMITED:
-                return new CharonHttpException(
-                    429,
-                    'Je hebt in korte tijd te veel uitnodigingen verstuurd. Probeer het over een uur opnieuw.',
-                    $e
-                );
-
-            case InvitationException::LIMIT:
-                return new CharonHttpException(
-                    422,
-                    'Er staan al ' . TeamInvitations::MAX_OPEN . ' uitnodigingen open voor dit team. Wacht tot iemand reageert of trek een uitnodiging in.',
-                    $e
-                );
-
-            case InvitationException::DUPLICATE:
-                return new CharonHttpException(
-                    422,
-                    'Dit e-mailadres is al uitgenodigd of is al lid van dit team.',
-                    $e
-                );
-
-            default:
-                return new CharonHttpException(
-                    503,
-                    'De uitnodiging kon niet verstuurd worden. Probeer het later opnieuw.',
-                    $e
-                );
-        }
+        return new CharonHttpException($e->httpStatus(), $e->userMessage(), $e);
     }
 }

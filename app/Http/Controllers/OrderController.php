@@ -23,6 +23,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Order;
+use App\Services\TeamInvitations;
 
 /**
  * Class OrderController
@@ -131,6 +132,22 @@ class OrderController extends Controller
             $livestreamUrl = $event->getIdentifiedLiveStreamUrl($order->group);
         }
 
+        // Teammates are invited from here, for a paid order with a team.
+        $invite = null;
+        if ($order->isAccepted() && $order->group && $order->user) {
+            $mask = !\Gate::allows('view', $order);
+            $service = app(TeamInvitations::class);
+            $open = $service->openInvitations($order->group);
+
+            $invite = [
+                'mask' => $mask,
+                'members' => $order->group->members()->whereNotNull('user_id')->with('user')->orderBy('id')->get(),
+                'open' => $open,
+                'canInviteMore' => $open->count() < TeamInvitations::MAX_OPEN,
+                'results' => session('invitationResults'),
+            ];
+        }
+
         return view(
             'orders/thanks',
             [
@@ -146,7 +163,8 @@ class OrderController extends Controller
                 'calendarUrl' => action('OrderController@calendar', [ $order->id, 'sig' => $order->thanksSignature() ]),
                 'trackConversion' => $trackConversion,
                 'trackerData' => $trackConversion ? self::trackerData($order) : null,
-                'retryUrl' => $retryUrl
+                'retryUrl' => $retryUrl,
+                'invite' => $invite
             ]
         );
     }
