@@ -253,6 +253,17 @@ class Order extends \CatLab\Charon\Laravel\Database\Model implements EuklesModel
     }
 
     /**
+     * Whether teammates can be invited: a saved order with a team. An unsaved
+     * order (a preview) has no thanks page to link to.
+     *
+     * @return bool
+     */
+    public function canInviteTeammates(): bool
+    {
+        return (bool) ($this->id && $this->group_id);
+    }
+
+    /**
      * The thanks page, scrolled to the block where teammates are invited.
      *
      * @return string

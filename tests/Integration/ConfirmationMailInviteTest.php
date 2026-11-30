@@ -72,6 +72,36 @@ class ConfirmationMailInviteTest extends IntegrationTestCase
         $this->assertStringNotContainsString('Nodig je teamgenoten uit', $body);
     }
 
+    public function testInviteUrlPlaceholderIsEmptyForATeamlessOrder()
+    {
+        $organisation = $this->createOrganisation();
+        $event = $this->createEvent($organisation);
+        $category = $this->createTicketCategory($event, 15.0);
+        $admin = $this->createUser();
+        $admin->admin = true;
+        $admin->save();
+        $organisation->users()->attach($admin, [ 'role' => Organisation::ROLE_ADMIN ]);
+        $this->actingAs($admin)
+            ->put('/admin/emails/' . EmailTemplates::CONFIRMATION, [ 'fields' => [
+                'subject' => 'Bevestiging',
+                'content' => '<p><a href="{{ order.invite_url }}">Eigen link</a></p>'
+            ] ])->assertRedirect();
+        auth()->logout();
+
+        $this->post("/events/{$event->id}/register", [
+            'category' => $category->id,
+            'email' => 'guest@example.test',
+        ])->assertRedirect();
+        $order = Order::query()->firstOrFail();
+        $this->catlabApi->orderStatus = 'ACCEPTED';
+        $this->get("/orders/{$order->id}/sync?sig=" . $order->syncSignature())->assertStatus(200);
+
+        $this->assertNotEmpty($this->catlabApi->sendEmailCalls);
+        $body = $this->catlabApi->sendEmailCalls[0]['body'];
+        $this->assertStringContainsString('href="">Eigen link', $body);
+        $this->assertStringNotContainsString('/thanks', $body);
+    }
+
     public function testOwnOrganisationTextCanUseTheInviteUrl()
     {
         $order = $this->confirmedTeamOrder();
@@ -84,7 +114,7 @@ class ConfirmationMailInviteTest extends IntegrationTestCase
         $this->actingAs($admin)
             ->put('/admin/emails/' . EmailTemplates::CONFIRMATION, [ 'fields' => [
                 'subject' => 'Bevestiging',
-                'content' => '<p><a href="{{ order.invite_url }}">Nodig uit</a></p>{{ order.invite }}'
+                'content' => '<p><a href="{{ order.invite_url }}">Eigen link</a> <a href="{{ team.url }}">Teampagina</a></p>'
             ] ])->assertRedirect();
 
         $this->catlabApi->sendEmailCalls = [];
@@ -93,8 +123,13 @@ class ConfirmationMailInviteTest extends IntegrationTestCase
         $this->get("/orders/{$order->id}/sync?sig=" . $order->syncSignature())->assertStatus(200);
 
         $body = $this->catlabApi->sendEmailCalls[0]['body'];
-        $this->assertStringContainsString('href="' . e($order->getInviteUrl()) . '"', $body);
-        $this->assertStringContainsString('Nodig je teamgenoten uit', $body);
+        $this->assertStringContainsString('href="' . e($order->getInviteUrl()) . '">Eigen link', $body);
+        $this->assertStringNotContainsString('dan krijgen zij deze info', $body);
+        // Stored texts that use team.url keep working.
+        $this->assertStringContainsString(
+            'href="' . e(action('GroupController@show', [ $order->group_id ])) . '">Teampagina',
+            $body
+        );
     }
 
     public function testPreviewOfTheStarterTextHasNoInvitationLine()
