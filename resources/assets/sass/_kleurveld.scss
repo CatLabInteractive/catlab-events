@@ -1334,6 +1334,10 @@ a.kv-ticket:focus-visible { outline: 3px solid $kv-ink; outline-offset: 3px; }
 
 .kv-wrap-narrow { max-width: 640px; }
 
+/* A narrow wrap is one column already: without this it lands in the title
+   column of .kv-sec > .kv-wrap on wide screens and is only ~210px wide. */
+.kv-sec > .kv-wrap-narrow { display: block; }
+
 /* ---------- Past events, grouped by year ---------- */
 
 .kv-past-year {
