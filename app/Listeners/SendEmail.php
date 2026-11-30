@@ -190,8 +190,7 @@ abstract class SendEmail
                 return;
             }
 
-            // Historically sent to the buyer's address, not the member's.
-            $email = $order->user ? $order->user->email : $user->email;
+            $email = $user->email;
         }
 
         $attributes = [
