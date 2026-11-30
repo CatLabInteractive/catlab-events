@@ -1,7 +1,7 @@
 # Team invitations and a calendar file in the confirmation mail
 
 Date: 2026-11-30
-Status: draft, awaiting review
+Status: approved on 2026-11-30
 
 ## Intent
 
@@ -75,6 +75,7 @@ Four pull requests, in this order. Each one is safe to deploy alone.
 ### Client library (`laravel-catlab-accounts`)
 
 - `ApiClient::sendEmail` gets an optional last parameter `$attachments`, an array of `[ filename, contentType, content ]` with raw content. The client does the base64 step.
+- The library does not limit attachments. It passes on any number, size and content type. Thijs decided that only accounts enforces the limits. The same applies to the mailer package.
 - Release as 4.6.0. Existing callers do not change.
 
 ### This site
