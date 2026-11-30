@@ -11,6 +11,14 @@
 <?php
     $canRegister = $event->canRegister();
     $willSell = $event->willSell();
+    $isFinished = $event->isFinished();
+
+    $alternatives = organisation()->events()
+        ->where('id', '!=', $event->id)
+        ->upcoming()
+        ->published()
+        ->withListRelations()
+        ->get();
 
     $credits = [
         'Eindredactie' => $event->producers,
@@ -26,6 +34,11 @@
 @endsection
 
 @section('content')
+
+    @if($isFinished)
+        {{-- A past quiz leads with what a visitor can still go to. --}}
+        @include('blocks.more-events', [ 'moreEvents' => $alternatives, 'moreTitle' => 'Volgende quizzen', 'moreSub' => 'Kom je ook?' ])
+    @endif
 
     @if($event->description || $event->competition)
         <section class="kv-sec" id="over">
@@ -139,25 +152,8 @@
         </section>
     @endif
 
-    <?php
-        $alternatives = organisation()->events()
-            ->where('id', '!=', $event->id)
-            ->upcoming()
-            ->published()
-            ->withListRelations()
-            ->get();
-    ?>
-    @if(count($alternatives) > 0)
-        <section class="kv-sec">
-            <div class="kv-wrap">
-                <h2 class="kv-sec-title">Meer quizzen <small>Kom je ook?</small></h2>
-                <div class="kv-cards">
-                    @foreach($alternatives as $v)
-                        @include('blocks.event-card', [ 'cardEvent' => $v ])
-                    @endforeach
-                </div>
-            </div>
-        </section>
+    @if(!$isFinished)
+        @include('blocks.more-events', [ 'moreEvents' => $alternatives, 'moreTitle' => 'Meer quizzen', 'moreSub' => 'Kom je ook?' ])
     @endif
 
     @if($canRegister)

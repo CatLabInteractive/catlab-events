@@ -19,6 +19,7 @@
     $heroPhotos = $heroEvent->series ? $heroEvent->series->getHeroPhotos() : [];
     $heroShape = $heroEvent->poster ? (($posterRatio !== null && $posterRatio >= 1.15) ? 'kv-hero-wide' : 'kv-hero-tall') : 'kv-hero-noposter';
 
+    $heroFinished = $heroEvent->isFinished();
     $heroCanRegister = $heroEvent->canRegister();
     $heroWillSell = $heroEvent->willSell();
     $heroSoldOut = $heroEvent->hasFiniteTickets() && $heroEvent->isSoldOut() && !$heroEvent->isFinished();
@@ -76,7 +77,26 @@
 
         <ul class="kv-hero-facts">@foreach($heroFacts as $fact)<li>{{ $fact }}</li>@endforeach</ul>
 
-        @if($heroWillSell || $heroCanRegister)
+        @if($heroFinished)
+            {{-- A past quiz: no price and no order button, the next quizzes instead. --}}
+            <div class="kv-buy kv-buy-past">
+                <p class="kv-buy-past-text">
+                    <span class="kv-card-flag">Afgelopen</span>
+                    Deze quiz is voorbij.
+                </p>
+                @if($heroEvent->hasScores())
+                    <a href="{{ action('EventController@scores', [ $heroEvent->id ]) }}" class="kv-btn">
+                        Bekijk de eindscore
+                        <span class="kv-btn-dot" aria-hidden="true">&rarr;</span>
+                    </a>
+                @else
+                    <a href="{{ action('EventController@calendar') }}" class="kv-btn">
+                        Bekijk komende quizzen
+                        <span class="kv-btn-dot" aria-hidden="true">&rarr;</span>
+                    </a>
+                @endif
+            </div>
+        @elseif($heroWillSell || $heroCanRegister)
             <div class="kv-buy" id="kv-cta">
                 @if($heroWillSell || $heroUrgency)
                     <div class="kv-buy-top">
@@ -134,8 +154,10 @@
                     <a href="{{ $heroEvent->getLiveStreamUrl() }}">@include('blocks.icon', [ 'name' => 'play' ])Livestream</a>
                 @endif
 
-                @if($heroEvent->hasScores())
+                @if($heroEvent->hasScores() && !$heroFinished)
                     <a href="{{ action('EventController@scores', [ $heroEvent->id ]) }}">Eindscore</a>
+                @elseif($heroEvent->hasScores())
+                    <a href="{{ action('EventController@calendar') }}">Komende quizzen</a>
                 @endif
 
                 @if($heroEvent->event_url)

@@ -540,6 +540,19 @@ h1.kv-series-h1 {
   .kv-card-flag { margin: 0 0 6px; }
 }
 
+/* The hero box of a past quiz: a flag and one line, no price. */
+.kv-buy-past-text {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  font-size: 17px;
+  color: $kv-ink;
+
+  .kv-card-flag { margin: 0; background: $kv-muted; }
+}
+
 .kv-price {
   margin: 0;
   line-height: 1.1;
