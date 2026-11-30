@@ -113,6 +113,45 @@ class InvitationAcceptTest extends IntegrationTestCase
         $this->assertCount(1, $this->catlabApi->sendEmailCalls);
     }
 
+    /**
+     * The mail after joining carries a signed link to the order's thanks
+     * page, so it must be built from the team's own order, never from a row
+     * whose id was taken from another table.
+     */
+    public function testTheMailAfterJoiningLinksToTheTeamsOwnOrder()
+    {
+        // setUp made the order and the event with the same id on a fresh
+        // database. Make a team order whose id differs from its event's id.
+        $organisation = $this->createOrganisation();
+        for ($i = 0; $i < 3; $i++) {
+            $this->createEvent($organisation);
+        }
+        $event = $this->createEvent($organisation);
+
+        $this->order->state = Order::STATE_CANCELLED;
+        $this->order->save();
+
+        $order = new Order();
+        $order->event()->associate($event);
+        $order->group()->associate($this->group);
+        $order->user()->associate($this->captain);
+        $order->ticketCategory()->associate($this->createTicketCategory($event, 10));
+        $order->state = Order::STATE_ACCEPTED;
+        $order->save();
+        $order->ticketCategory->eventDates()->sync($event->eventDates->pluck('id'));
+
+        $this->assertNotEquals($event->id, $order->id);
+
+        $this->actingAs($this->invitee)->get($this->acceptUrl());
+
+        $this->assertCount(1, $this->catlabApi->sendEmailCalls);
+        $call = $this->catlabApi->sendEmailCalls[0];
+        $this->assertSame($this->invitee->email, $call['target']);
+        $this->assertStringContainsString(e($order->fresh()->getInviteUrl()), $call['body']);
+        $this->assertCount(1, $call['attachments']);
+        $this->assertStringContainsString('UID:order-' . $order->id . '-date-', $call['attachments'][0]['content']);
+    }
+
     public function testWelcomePageIsForMembersOnly()
     {
         $this->actingAs($this->invitee)->get('/groups/' . $this->group->id . '/welcome')
