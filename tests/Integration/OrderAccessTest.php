@@ -108,7 +108,7 @@ class OrderAccessTest extends IntegrationTestCase
         $this->actingAs($otherOrganisationAdmin)->get("/orders/{$order->id}")->assertStatus(403);
     }
 
-    // -- orders/{id}/thanks -------------------------------------------------
+    // -- events/{event}/thanks -------------------------------------------------
 
     /**
      * The thanks page is the payment RETURN URL. That URL is often opened
@@ -122,24 +122,55 @@ class OrderAccessTest extends IntegrationTestCase
         list ($order, $buyer) = $this->pendingOrder();
 
         // Bare id: enumerable, refused for anonymous and stranger alike.
-        $this->get("/orders/{$order->id}/thanks")->assertStatus(403);
+        $this->get("/events/{$order->event_id}/thanks?order={$order->id}")->assertStatus(403);
         $stranger = $this->createUser();
-        $this->actingAs($stranger)->get("/orders/{$order->id}/thanks")->assertStatus(403);
+        $this->actingAs($stranger)->get("/events/{$order->event_id}/thanks?order={$order->id}")->assertStatus(403);
 
         // The return URL embedded in the pay URL works without any session.
         $this->app['auth']->guard()->logout();
         $this->flushSession();
         parse_str((string)parse_url($order->getPayUrl(), PHP_URL_QUERY), $payQuery);
         $returnUrl = $payQuery['return'];
-        $this->assertStringContainsString("/orders/{$order->id}/thanks", $returnUrl);
+        $this->assertStringContainsString("/events/{$order->event_id}/thanks?order={$order->id}", $returnUrl);
         $this->get(parse_url($returnUrl, PHP_URL_PATH) . '?' . parse_url($returnUrl, PHP_URL_QUERY))->assertStatus(200);
 
         // A signature for another order does not open this one.
         list ($other) = $this->pendingOrder();
-        $this->get("/orders/{$order->id}/thanks?sig=" . $other->thanksSignature())->assertStatus(403);
+        $this->get("/events/{$order->event_id}/thanks?order={$order->id}&sig=" . $other->thanksSignature())->assertStatus(403);
 
         // The buyer needs no signature.
-        $this->actingAs($buyer)->get("/orders/{$order->id}/thanks")->assertStatus(200);
+        $this->actingAs($buyer)->get("/events/{$order->event_id}/thanks?order={$order->id}")->assertStatus(200);
+    }
+
+    /**
+     * The event id is in the path so that analytics counts one thanks page
+     * per event. It must be the order's own event.
+     */
+    public function testThanksPageNeedsTheOrdersOwnEvent()
+    {
+        list ($order, $buyer) = $this->pendingOrder();
+        list ($other) = $this->pendingOrder();
+        $this->assertNotEquals($order->event_id, $other->event_id);
+
+        $this->get("/events/{$other->event_id}/thanks?order={$order->id}&sig=" . $order->thanksSignature())
+            ->assertStatus(404);
+        $this->get("/events/{$order->event_id}/thanks")->assertStatus(404);
+    }
+
+    /**
+     * orders/{id}/thanks was the return URL before: payment pages still open
+     * at the deploy come back to it.
+     */
+    public function testOldThanksUrlRedirectsToTheNewOne()
+    {
+        list ($order) = $this->pendingOrder();
+
+        $this->get("/orders/{$order->id}/thanks?sig=" . $order->thanksSignature())
+            ->assertRedirect($order->getThanksUrl());
+        $this->get($order->getThanksUrl())->assertStatus(200);
+
+        // No signature, no redirect: it would name the order's event.
+        $this->get("/orders/{$order->id}/thanks")->assertStatus(403);
     }
 
     // -- orders/{id}/sync ---------------------------------------------------

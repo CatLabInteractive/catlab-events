@@ -25,7 +25,7 @@ class FreeTicketPurchaseTest extends IntegrationTestCase
         // The thanks URL is signed (it doubles as the payment return URL,
         // which may be opened on another device -- audit 2026-08-27).
         $response->assertRedirect($order->getThanksUrl());
-        $this->assertStringContainsString("/orders/{$order->id}/thanks?sig=", $order->getThanksUrl());
+        $this->assertStringContainsString("/events/{$order->event_id}/thanks?order={$order->id}&sig=", $order->getThanksUrl());
 
         // No payment API involved; confirmation email requested via the API.
         $this->assertCount(0, $this->catlabApi->createOrderCalls);
@@ -47,7 +47,7 @@ class FreeTicketPurchaseTest extends IntegrationTestCase
         $this->assertNull($orderAttributes['receipt']);
 
         // The thanks page renders and the order STAYS accepted afterwards.
-        $this->actingAs($user)->get("/orders/{$order->id}/thanks")->assertStatus(200);
+        $this->actingAs($user)->get("/events/{$order->event_id}/thanks?order={$order->id}")->assertStatus(200);
         $this->assertEquals(Order::STATE_ACCEPTED, $order->fresh()->state);
     }
 

@@ -75,10 +75,12 @@ class OrderController extends Controller
     }
 
     /**
-     * @param $orderId
+     * The thanks page, events/{event}/thanks?order={id}&sig=...
+     *
+     * @param $eventId
      * @return \Illuminate\Contracts\View\Factory|\Illuminate\View\View
      */
-    public function thanks($orderId)
+    public function thanks($eventId)
     {
         $forceTracker = \Request::get('forceTracking');
         $forceTrigger = false;
@@ -88,7 +90,7 @@ class OrderController extends Controller
         }
 
         /** @var Order $order */
-        $order = Order::findOrFail($orderId);
+        $order = Order::findOrFail((int)\Request::get('order'));
 
         // The payment return URL is often opened on another device (QR code
         // scanned to pay on a phone), so a session cannot be required: the
@@ -98,6 +100,9 @@ class OrderController extends Controller
             \Gate::allows('view', $order) || $order->verifyThanksSignature(\Request::get('sig')),
             403
         );
+
+        // After the access check, so a stranger cannot learn an order's event.
+        abort_unless((int)$order->event_id === (int)$eventId, 404);
 
         $order->synchronize($forceTrigger);
 
@@ -149,6 +154,30 @@ class OrderController extends Controller
                 'retryUrl' => $retryUrl
             ]
         );
+    }
+
+    /**
+     * orders/{id}/thanks, the thanks URL before the event id moved into the
+     * path.
+     *
+     * @param $orderId
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function legacyThanks($orderId)
+    {
+        /** @var Order $order */
+        $order = Order::findOrFail($orderId);
+
+        // Same access rule as the thanks page: the redirect names the event.
+        abort_unless(
+            \Gate::allows('view', $order) || $order->verifyThanksSignature(\Request::get('sig')),
+            403
+        );
+
+        $query = \Request::query();
+        unset($query['order']);
+
+        return redirect(action('OrderController@thanks', [ $order->event_id, 'order' => $order->id ] + $query));
     }
 
     /**
