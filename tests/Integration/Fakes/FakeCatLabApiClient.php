@@ -112,8 +112,13 @@ class FakeCatLabApiClient extends ApiClient
     /** @var \Throwable|null thrown only for a call that carries attachments (accounts refusing the file) */
     public $sendEmailExceptionWithAttachments = null;
 
+    /** @var int every sendEmail() invocation, including the ones that throw */
+    public $sendEmailAttempts = 0;
+
     public function sendEmail($subject, $body, $target = null, $fromName = null, $attachments = [])
     {
+        $this->sendEmailAttempts++;
+
         if ($this->sendEmailException) {
             throw $this->sendEmailException;
         }

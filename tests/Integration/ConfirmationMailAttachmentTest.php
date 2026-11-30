@@ -12,6 +12,7 @@ use App\Services\OrderCalendar;
 use GuzzleHttp\Exception\ClientException;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
+use Illuminate\Support\Facades\Log;
 use Tests\Integration\Concerns\CreatesEventFixtures;
 
 /**
@@ -142,8 +143,13 @@ class ConfirmationMailAttachmentTest extends IntegrationTestCase
             };
         });
 
+        Log::spy();
+
         $this->buyTicket();
 
+        Log::shouldHaveReceived('error')->withArgs(function ($e) {
+            return $e instanceof \RuntimeException && $e->getMessage() === 'calendar broke';
+        })->once();
         $this->assertCount(1, $this->catlabApi->sendEmailCalls);
         $this->assertSame([], $this->catlabApi->sendEmailCalls[0]['attachments']);
     }
@@ -151,8 +157,14 @@ class ConfirmationMailAttachmentTest extends IntegrationTestCase
     public function testMailIsSentAgainWithoutTheFileWhenAccountsAnswers400()
     {
         $this->catlabApi->sendEmailExceptionWithAttachments = $this->clientException(400);
+        Log::spy();
 
         $this->buyTicket();
+
+        Log::shouldHaveReceived('warning')->withArgs(function ($message, $context = []) {
+            return ($context['body'] ?? null) === 'accounts says no';
+        })->once();
+        $this->assertSame(2, $this->catlabApi->sendEmailAttempts);
 
         $this->assertCount(1, $this->catlabApi->sendEmailCalls);
         $this->assertSame([], $this->catlabApi->sendEmailCalls[0]['attachments']);
@@ -165,5 +177,15 @@ class ConfirmationMailAttachmentTest extends IntegrationTestCase
         $this->buyTicket();
 
         $this->assertCount(0, $this->catlabApi->sendEmailCalls);
+        $this->assertSame(1, $this->catlabApi->sendEmailAttempts);
+    }
+
+    public function testA400WithoutAttachmentsIsNotRetried()
+    {
+        $this->catlabApi->sendEmailException = $this->clientException(400);
+
+        $this->buyTicket(null, false);
+
+        $this->assertSame(1, $this->catlabApi->sendEmailAttempts);
     }
 }
