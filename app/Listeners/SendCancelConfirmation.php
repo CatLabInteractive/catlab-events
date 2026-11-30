@@ -56,19 +56,32 @@ class SendCancelConfirmation extends SendEmail
 
         $order = $event->order;
 
-        // Send email
-        if ($order->group && $order->group->hasMembers()) {
+        // Every member at their own address, and the buyer even when not a
+        // member. Keyed by address, so nobody gets the mail twice.
+        $recipients = [];
+
+        if ($order->group) {
             foreach ($order->group->members as $member) {
-                if ($member->user) {
-                    $this->sendCancellationEmail($order, $member->user);
+                if ($member->user && $member->user->email) {
+                    $recipients[mb_strtolower($member->user->email)] = [ $member->user, null ];
                 }
             }
-        } elseif ($order->user) {
-            $this->sendCancellationEmail($order, $order->user);
         }
 
+        if ($order->user && $order->user->email) {
+            $recipients[mb_strtolower($order->user->email)] = [ $order->user, null ];
+        }
+
+        // Guest registrations have no user: mailed at the address the admin entered.
         if ($order->is_guest && $order->guest_email) {
-            $this->sendCancellationEmail($order, null, $order->guest_email);
+            $key = mb_strtolower($order->guest_email);
+            if (!isset($recipients[$key])) {
+                $recipients[$key] = [ null, $order->guest_email ];
+            }
+        }
+
+        foreach ($recipients as [ $user, $email ]) {
+            $this->sendCancellationEmail($order, $user, $email);
         }
     }
 }

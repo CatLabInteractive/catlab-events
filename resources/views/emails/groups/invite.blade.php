@@ -8,14 +8,20 @@
     </p>
 
     <p>
-        {{ $from->username }} heeft je toegevoegd aan het team "{{ $group->name }}"
+        {{ app(\App\Services\EmailTemplates::class)->getInviterName($from, $group) }} nodigt je uit om mee te spelen.
     </p>
 
     <p>
-        Klik op de onderstaande link om je lidmaatschap te accepteren.
+        Je speelt dan mee in team "{{ $group->name }}".
     </p>
 
-    @include('emails.blocks.button', [ 'url' => $inviteUrl, 'label' => 'Accepteren' ])
+    @include('emails.blocks.teamEvents', [ 'orders' => $orders ?? [] ])
+
+    <p>
+        Klik op de knop om mee te spelen.
+    </p>
+
+    @include('emails.blocks.button', [ 'url' => $inviteUrl, 'label' => 'Ik speel mee' ])
 
     <p>
         Veel quizplezier!<br />

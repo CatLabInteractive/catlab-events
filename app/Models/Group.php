@@ -81,6 +81,45 @@ class Group extends \CatLab\Charon\Laravel\Database\Model implements EuklesModel
     }
 
     /**
+     * Does this team have an admin? Reads the database, not the cached
+     * members relation, so it is right after a member was added or promoted.
+     * @return bool
+     */
+    public function hasAdmin(): bool
+    {
+        return $this->members()
+            ->whereNotNull('user_id')
+            ->where('role', '=', \App\Enum\GroupMemberRoles::ADMIN)
+            ->exists();
+    }
+
+    /**
+     * Let the buyer of a guest checkout take over the team. A team that has
+     * an admin is left alone. A team without one (nobody claimed it yet, or
+     * only teammates who accepted an invitation joined) gets the user as
+     * admin: an existing member row of the user is promoted, so the user is
+     * never a member twice.
+     * @param User $user
+     * @return GroupMember|null the admin row, null when the team has an admin already
+     */
+    public function claimFor(User $user): ?GroupMember
+    {
+        if ($this->hasAdmin()) {
+            return null;
+        }
+
+        $member = $this->members()->where('user_id', '=', $user->id)->first();
+        if ($member) {
+            $member->role = \App\Enum\GroupMemberRoles::ADMIN;
+            $member->save();
+            $this->unsetRelation('members');
+            return $member;
+        }
+
+        return $this->addAdmin($user);
+    }
+
+    /**
      * @param User $user
      * @return GroupMember
      */

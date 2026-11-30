@@ -8,6 +8,8 @@ use App\Models\Order;
 use App\Models\User;
 use App\Services\EmailLayouts;
 use App\Services\EmailTemplates;
+use App\Services\OrderCalendar;
+use GuzzleHttp\Exception\ClientException;
 use GuzzleHttp\Exception\GuzzleException;
 
 /**
@@ -58,18 +60,60 @@ abstract class SendEmail
 
         $apiClient = app(\App\Services\CatLabApiClientFactory::class)->forUser($sender);
 
+        $attachments = $this->getCalendarAttachments($order);
+
         // Sent with the product's client credentials (laravel-catlab-accounts
         // >= 4.1, accounts issue #99), so a member whose accounts token has
         // long expired still gets the mail.
         try {
-            $apiClient->sendEmail(
-                $mail['subject'],
-                $mail['body'],
-                $recipient,
-                mailFromName($event->organisation)
-            );
+            try {
+                $apiClient->sendEmail(
+                    $mail['subject'],
+                    $mail['body'],
+                    $recipient,
+                    mailFromName($event->organisation),
+                    $attachments
+                );
+            } catch (ClientException $e) {
+                // Accounts may refuse the file itself (size, type). The
+                // buyer still needs the confirmation, so send it again
+                // without. Any other answer, like a 429, is not retried.
+                if (empty($attachments) || $e->getResponse()->getStatusCode() !== 400) {
+                    throw $e;
+                }
+
+                \Log::warning('Accounts refused the calendar attachment, sending the mail without it', [
+                    'order' => $order->id,
+                    'body' => (string)$e->getResponse()->getBody()
+                ]);
+
+                $apiClient->sendEmail(
+                    $mail['subject'],
+                    $mail['body'],
+                    $recipient,
+                    mailFromName($event->organisation),
+                    []
+                );
+            }
         } catch (GuzzleException $e) {
             \Log::error($e);
+        }
+    }
+
+    /**
+     * The calendar file for the confirmation mail. A failure here must never
+     * stop the mail, so it is logged and the mail goes out without the file.
+     *
+     * @param Order $order
+     * @return array
+     */
+    private function getCalendarAttachments(Order $order): array
+    {
+        try {
+            return app(OrderCalendar::class)->attachments($order);
+        } catch (\Throwable $e) {
+            \Log::error($e);
+            return [];
         }
     }
 
@@ -146,8 +190,7 @@ abstract class SendEmail
                 return;
             }
 
-            // Historically sent to the buyer's address, not the member's.
-            $email = $order->user ? $order->user->email : $user->email;
+            $email = $user->email;
         }
 
         $attributes = [

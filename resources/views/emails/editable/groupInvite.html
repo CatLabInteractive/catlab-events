@@ -2,9 +2,13 @@
 
 <p>Dag {{ invitation.name }},</p>
 
-<p>{{ inviter.name }} heeft je toegevoegd aan het team "{{ team.name }}"</p>
+<p>{{ inviter.name }} nodigt je uit om mee te spelen.</p>
 
-<p>Klik op de onderstaande link om je lidmaatschap te accepteren.</p>
+<p>Je speelt dan mee in team "{{ team.name }}".</p>
+
+{{ team.events }}
+
+<p>Klik op de knop om mee te spelen.</p>
 
 <div>{{ invitation.button }}</div>
 

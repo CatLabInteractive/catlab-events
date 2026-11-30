@@ -23,6 +23,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Order;
+use App\Services\TeamInvitations;
 
 /**
  * Class OrderController
@@ -131,6 +132,24 @@ class OrderController extends Controller
             $livestreamUrl = $event->getIdentifiedLiveStreamUrl($order->group);
         }
 
+        // Teammates are invited from here, for a paid order with a team.
+        $invite = null;
+        if ($order->canInviteTeammates()) {
+            $mask = !\Gate::allows('view', $order);
+            $service = app(TeamInvitations::class);
+            $open = $service->openInvitations($order->group);
+
+            $invite = [
+                'mask' => $mask,
+                'members' => $order->group->members()->whereNotNull('user_id')->with('user')->orderBy('id')->get(),
+                'open' => $open,
+                'canInviteMore' => $open->count() < TeamInvitations::MAX_OPEN,
+                'results' => session('invitationResults'),
+                // Sent back with the forms; a crafted ?sig[]= is not a string.
+                'sig' => is_string(\Request::get('sig')) ? \Request::get('sig') : '',
+            ];
+        }
+
         return view(
             'orders/thanks',
             [
@@ -146,7 +165,8 @@ class OrderController extends Controller
                 'calendarUrl' => action('OrderController@calendar', [ $order->id, 'sig' => $order->thanksSignature() ]),
                 'trackConversion' => $trackConversion,
                 'trackerData' => $trackConversion ? self::trackerData($order) : null,
-                'retryUrl' => $retryUrl
+                'retryUrl' => $retryUrl,
+                'invite' => $invite
             ]
         );
     }
@@ -194,8 +214,8 @@ class OrderController extends Controller
         abort_unless($order->is_guest_checkout && $order->isAccepted(), 404);
 
         $group = $order->group;
-        if ($group && !$group->hasMembers()) {
-            $group->addAdmin(\Auth::user());
+        if ($group) {
+            $group->claimFor(\Auth::user());
         }
 
         if ($group) {
@@ -239,12 +259,12 @@ class OrderController extends Controller
         );
         abort_unless($order->isAccepted(), 404);
 
-        $content = app(\App\Services\OrderCalendar::class)->render($order);
-        $filename = \Illuminate\Support\Str::slug($order->event->name) ?: 'quiz';
+        $calendar = app(\App\Services\OrderCalendar::class);
+        $content = $calendar->render($order);
 
         return response($content, 200, [
             'Content-Type' => 'text/calendar; charset=utf-8',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '.ics"',
+            'Content-Disposition' => 'attachment; filename="' . $calendar->filename($order) . '"',
         ]);
     }
 

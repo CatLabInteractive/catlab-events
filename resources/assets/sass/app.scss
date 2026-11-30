@@ -251,6 +251,66 @@
   a:not(.btn) { color: $kv-ink; }
 }
 
+/* Invite teammates (thanks page) */
+
+.order-invite {
+  margin: 0 0 30px;
+  scroll-margin-top: 20px;
+
+  .order-invite-intro { color: $kv-muted; margin: 0 0 16px; }
+  .alert ul { margin: 0; padding-left: 20px; word-break: break-word; }
+}
+
+.order-invite-list {
+  list-style: none;
+  margin: 0 0 20px;
+  padding: 0;
+  border-top: 1px solid $kv-line;
+
+  li {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 0;
+    border-bottom: 1px solid $kv-line;
+  }
+
+  form { margin: 0; }
+}
+
+.order-invite-who {
+  min-width: 0;
+
+  strong, small { display: block; overflow-wrap: anywhere; }
+  small { color: $kv-muted; font-size: 14px; }
+}
+
+.order-invite-state {
+  flex: none;
+  font-size: 14px;
+  color: $kv-muted;
+}
+
+.order-invite-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 0 12px;
+  margin-bottom: 4px;
+
+  .rf-field { margin-bottom: 12px; }
+}
+
+.order-invite-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.order-invite-full { color: $kv-muted; }
+
 @media (max-width: 480px) {
   .order-ticket-poster strong { font-size: 22px; }
   .order-ticket-rows { gap: 12px 14px; }

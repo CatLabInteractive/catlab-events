@@ -23,7 +23,7 @@
 namespace App\Listeners;
 
 use App\Events\GroupMemberJoined;
-use App\Models\Order;
+use App\Services\TeamInvitations;
 
 /**
  * Class SendConfirmationEmailAfterGroupJoin
@@ -52,16 +52,12 @@ class SendConfirmationEmailAfterGroupJoin extends SendEmail
         $group = $e->group;
         $member = $e->member;
 
-        /** @var Order[] $orders */
-        $orders = $group->orders()
-            ->leftJoin('events', 'events.id', '=', 'orders.event_id')
-            ->where('orders.state', '=', Order::STATE_ACCEPTED)
-            ->get();
+        // No join on events here: events.id would overwrite the order id,
+        // and this mail carries a signed link to the order's thanks page.
+        $orders = app(TeamInvitations::class)->upcomingOrders($group);
 
         foreach ($orders as $order) {
-            if ($order->event->startDate && !$order->event->isFinished()) {
-                $this->sendConfirmationEmail($order, $order->event, $member->user);
-            }
+            $this->sendConfirmationEmail($order, $order->event, $member->user);
         }
     }
 }

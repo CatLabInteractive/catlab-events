@@ -26,12 +26,6 @@
     <h3>Voorbereiding</h3>
 
     <ul>
-        @if($group)
-            <li>
-                Stel de leden van je team in op de <a href="{{ action('GroupController@show', [ $group->id ]) }}">{{ $group->name }} team pagina</a>.
-            </li>
-        @endif
-
         <li>
             Like onze <a href="https://www.facebook.com/quizfabriek/">facebook pagina</a> voor de laatste nieuwtjes.
         </li>
@@ -40,6 +34,8 @@
             Breng per team een opgeladen tablet of smartphone mee.
         </li>
     </ul>
+
+    @include('emails.blocks.invite')
 
     @include('emails.blocks.location')
 

@@ -24,11 +24,11 @@ namespace App\Http\Api\V1\Controllers\Groups;
 
 use App\Http\Api\V1\Controllers\Base\ResourceController;
 use App\Http\Api\V1\ResourceDefinitions\Groups\GroupMemberResourceDefinition;
+use App\Exceptions\Groups\InvitationException;
 use App\Models\Group;
 use App\Models\GroupMember;
+use App\Services\TeamInvitations;
 use CatLab\Charon\Laravel\Exceptions\CharonHttpException;
-use GuzzleHttp\Exception\BadResponseException;
-use GuzzleHttp\Exception\GuzzleException;
 use CatLab\Charon\Collections\RouteCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -98,10 +98,25 @@ class GroupMemberController extends ResourceController
     /**
      * Called before saveEntity
      */
-    protected function beforeSaveEntity(Request $request, GroupMember $member)
+    protected function beforeSaveEntity(Request $request, GroupMember $member, $isNew = false)
     {
         $parent = $this->getParent($request);
         $member->group()->associate($parent);
+
+        // An edit (a role change) must not re-run the rules against the
+        // row's own address, reset its token or mail it again.
+        if (!$isNew) {
+            return $member;
+        }
+
+        if ($member->email) {
+            $member->email = trim($member->email);
+            try {
+                app(TeamInvitations::class)->guard($parent, $member->email);
+            } catch (InvitationException $e) {
+                throw $this->toHttpException($e);
+            }
+        }
 
         $member->token = Str::random(12);
 
@@ -109,68 +124,32 @@ class GroupMemberController extends ResourceController
     }
 
     /**
-     * Called before saveEntity
+     * Called after saveEntity
      * @param Request $request
      * @param \Illuminate\Database\Eloquent\Model $entity
      * @return Model
      */
     protected function afterSaveEntity(Request $request, \Illuminate\Database\Eloquent\Model $entity, $isNew = false)
     {
-        if ($entity->email && filter_var( $entity->email, FILTER_VALIDATE_EMAIL )) {
-            $apiClient = app(\App\Services\CatLabApiClientFactory::class)->forUser(\Auth::getUser());
-
-            $attributes = [
-                'from' => \Auth::getUser(),
-                'group' => $entity->group,
-                'invitation' => $entity,
-                'inviteUrl' => action('GroupController@viewInvitation', [ $entity->id, $entity->token ])
-            ];
-
-            $organisation = organisation();
-            $mail = app(\App\Services\EmailTemplates::class)->render(
-                $organisation,
-                \App\Services\EmailTemplates::GROUP_INVITE,
-                $attributes
-            );
-
-            // The invitation goes out through accounts, which rate-limits
-            // mail per user (20/h) and answers 429; a timeout or outage
-            // surfaces as another GuzzleException. saveEntity() wraps us in a
-            // transaction, so throwing here rolls the member back: the
-            // inviter sees why and can simply try again later.
+        if ($isNew && $entity->email && filter_var($entity->email, FILTER_VALIDATE_EMAIL)) {
+            // saveEntity() wraps us in a transaction, so throwing here rolls
+            // the member back: the inviter sees why and can try again later.
             try {
-                $apiClient->sendEmail(
-                    $mail['subject'],
-                    $mail['body'],
-                    $entity->email,
-                    mailFromName($organisation)
-                );
-            } catch (GuzzleException $e) {
-                $rateLimited = $e instanceof BadResponseException
-                    && $e->getResponse()->getStatusCode() === 429;
-
-                \Log::warning('Group invitation mail could not be sent', [
-                    'group' => $entity->group->id,
-                    'rateLimited' => $rateLimited,
-                    'error' => $e->getMessage()
-                ]);
-
-                if ($rateLimited) {
-                    throw new CharonHttpException(
-                        429,
-                        'Je hebt in korte tijd te veel uitnodigingen verstuurd. Probeer het over een uur opnieuw.',
-                        $e
-                    );
-                }
-
-                throw new CharonHttpException(
-                    503,
-                    'De uitnodiging kon niet verstuurd worden. Probeer het later opnieuw.',
-                    $e
-                );
+                app(TeamInvitations::class)->send($entity, \Auth::getUser());
+            } catch (InvitationException $e) {
+                throw $this->toHttpException($e);
             }
         }
 
         return $entity;
+    }
+
+    /**
+     * @param InvitationException $e
+     * @return CharonHttpException
+     */
+    private function toHttpException(InvitationException $e): CharonHttpException
+    {
+        return new CharonHttpException($e->httpStatus(), $e->userMessage(), $e);
     }
 }

@@ -253,6 +253,49 @@ class Order extends \CatLab\Charon\Laravel\Database\Model implements EuklesModel
     }
 
     /**
+     * Whether teammates can be invited from the thanks page: a saved, accepted
+     * order with a team and a buyer. An unsaved order (a preview) has no
+     * thanks page, and an admin-registered guest order has no buyer to
+     * invite on behalf of. The page, its routes and the mails all ask this.
+     *
+     * @return bool
+     */
+    public function canInviteTeammates(): bool
+    {
+        return $this->id
+            && $this->isAccepted()
+            && $this->group_id
+            && $this->user;
+    }
+
+    /**
+     * The first date this order's ticket is for. An event can have one
+     * ticket category per date, so the event's own first date can be the
+     * wrong day; the .ics file and the thanks page read the category too.
+     *
+     * @return Carbon|null
+     */
+    public function getFirstStartDate(): ?Carbon
+    {
+        $start = $this->ticketCategory ? $this->ticketCategory->eventDates->min('startDate') : null;
+        if ($start) {
+            return new Carbon($start);
+        }
+
+        return $this->event ? $this->event->startDate : null;
+    }
+
+    /**
+     * The thanks page, scrolled to the block where teammates are invited.
+     *
+     * @return string
+     */
+    public function getInviteUrl(): string
+    {
+        return $this->getThanksUrl() . '#teamgenoten';
+    }
+
+    /**
      * @param bool $forceTrigger
      */
     public function synchronize($forceTrigger = false)

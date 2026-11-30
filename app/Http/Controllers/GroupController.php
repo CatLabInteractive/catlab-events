@@ -29,6 +29,7 @@ use App\Http\Api\V1\ResourceDefinitions\ScoreResourceDefinition;
 use App\Models\Event;
 use App\Models\Group;
 use App\Models\GroupMember;
+use App\Services\TeamInvitations;
 use CatLab\Charon\Enums\Action;
 use CatLab\Charon\Laravel\Models\ResourceResponse;
 use CatLab\CharonFrontend\Contracts\FrontCrudControllerContract;
@@ -100,7 +101,7 @@ class GroupController extends Controller implements FrontCrudControllerContract
     /**
      * @param $invitationId
      * @param $token
-     * @return \Illuminate\Contracts\View\Factory|\Illuminate\Http\RedirectResponse|\Illuminate\Routing\Redirector|\Illuminate\View\View
+     * @return \Illuminate\Http\RedirectResponse|\Illuminate\Routing\Redirector
      */
     public function viewInvitation($invitationId, $token)
     {
@@ -114,21 +115,24 @@ class GroupController extends Controller implements FrontCrudControllerContract
             return redirect(action('GroupController@show', [ $invitation->group->id ]));
         }
 
-        return view('groups/invitation', [
-            'invitation' => $invitation
-        ]);
+        // The old page asked for a second click. The mail now links straight to accept,
+        // so links that were already sent do the same.
+        return redirect(action('GroupController@acceptInvitation', [ $invitation->id, $invitation->token ]));
     }
 
     /**
      * @param $invitationId
      * @param $token
-     * @return \Illuminate\Contracts\View\Factory|\Illuminate\View\View
+     * @return \Illuminate\Http\RedirectResponse|\Illuminate\Routing\Redirector
      * @throws \Exception
      */
     public function acceptInvitation($invitationId, $token)
     {
         /** @var GroupMember $invitation */
-        $invitation = GroupMember::findOrFail($invitationId);
+        $invitation = GroupMember::find($invitationId);
+        if (!$invitation) {
+            abort(403, 'Deze uitnodiging is niet geldig.');
+        }
         if ($invitation->token !== $token) {
             return redirect(action('GroupController@show', [ $invitation->group->id ]));
         }
@@ -141,7 +145,7 @@ class GroupController extends Controller implements FrontCrudControllerContract
 
         if ($group->isMember($user)) {
             $invitation->delete();
-            return redirect(action('GroupController@show', [ $invitation->group->id ]));
+            return redirect(action('GroupController@welcome', [ $group->id ]));
         }
 
         $invitation->user()->associate(\Auth::getUser());
@@ -150,7 +154,23 @@ class GroupController extends Controller implements FrontCrudControllerContract
 
         event(new GroupMemberJoined($group, $invitation));
 
-        return redirect(action('GroupController@show', [ $invitation->group->id ]));
+        return redirect(action('GroupController@welcome', [ $group->id ]));
+    }
+
+    /**
+     * Where a new teammate lands after joining: the quizzes the team already has coming up.
+     * @param $groupId
+     * @return \Illuminate\Contracts\View\Factory|\Illuminate\View\View
+     */
+    public function welcome($groupId)
+    {
+        $group = Group::findOrFail($groupId);
+        abort_unless($group->isMember(\Auth::getUser()), 403);
+
+        return view('groups/welcome', [
+            'group' => $group,
+            'orders' => app(TeamInvitations::class)->upcomingOrders($group),
+        ]);
     }
 
     /**

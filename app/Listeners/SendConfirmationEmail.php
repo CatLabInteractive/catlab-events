@@ -59,25 +59,24 @@ class SendConfirmationEmail extends SendEmail
         // Send email
         try {
             if ($order->group && $order->group->hasMembers()) {
+                $buyerIsMember = false;
                 foreach ($order->group->members as $member) {
                     if ($member->user) {
                         $this->sendConfirmationEmail($order, $order->event, $member->user);
+                        $buyerIsMember = $buyerIsMember || ($order->user && $member->user->id === $order->user->id);
                     }
+                }
+
+                // A teammate may have joined before the buyer of a guest
+                // checkout claimed the team. The buyer still needs the claim
+                // link, unless they are a member and were mailed just now.
+                if (!$buyerIsMember && $order->user && $order->is_guest_checkout && !$order->group->hasAdmin()) {
+                    $this->sendClaimMail($order);
                 }
             } elseif ($order->group && $order->user) {
                 // A guest checkout's team has no members until its buyer logs
                 // in and claims it: mail the buyer, with the claim link.
-                $this->sendConfirmationEmail(
-                    $order,
-                    $order->event,
-                    $order->user,
-                    null,
-                    \View::make('emails.tickets.claimTeam', [
-                        'order' => $order,
-                        'group' => $order->group,
-                        'claimUrl' => action('OrderController@claim', [ $order->id ])
-                    ])->render()
-                );
+                $this->sendClaimMail($order);
             } elseif ($order->user) {
                 $this->sendConfirmationEmail($order, $order->event, $order->user);
             }
@@ -90,5 +89,24 @@ class SendConfirmationEmail extends SendEmail
         } catch (LogicException $e) {
             \Log::error($e->getMessage());
         }
+    }
+
+    /**
+     * Confirmation mail to the buyer of a team that nobody administers yet.
+     * @param \App\Models\Order $order
+     */
+    private function sendClaimMail($order)
+    {
+        $this->sendConfirmationEmail(
+            $order,
+            $order->event,
+            $order->user,
+            null,
+            \View::make('emails.tickets.claimTeam', [
+                'order' => $order,
+                'group' => $order->group,
+                'claimUrl' => action('OrderController@claim', [ $order->id ])
+            ])->render()
+        );
     }
 }

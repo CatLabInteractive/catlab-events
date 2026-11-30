@@ -98,4 +98,66 @@ class GroupInvitationMailTest extends IntegrationTestCase
         $this->assertStringContainsString('kon niet verstuurd worden', $response->json('message'));
         $this->assertSame(0, $this->inviteeCount());
     }
+
+    /**
+     * Runs the save hooks the way Charon's edit() does for an existing row.
+     * The API edit route (groups/{member}, registered with the child path
+     * "groups") carries no {group} parameter, so the real URL answers 404
+     * before the hooks run; the hooks are therefore called directly, with a
+     * request that does carry the group.
+     */
+    private function assertRoleEditKeepsTokenAndSendsNoMail(GroupMember $row)
+    {
+        $row->token = 'originaltoken';
+        $row->save();
+        $row->role = GroupMemberRoles::ADMIN;
+
+        $route = new \Illuminate\Routing\Route('PUT', 'groups/{group}', []);
+        $request = \Illuminate\Http\Request::create('/groups/' . $this->group->id, 'PUT');
+        $route->bind($request);
+        $route->setParameter('group', $this->group->id);
+        $request->setRouteResolver(function () use ($route) {
+            return $route;
+        });
+        $this->actingAs($this->captain);
+
+        $controller = app(\App\Http\Api\V1\Controllers\Groups\GroupMemberController::class);
+        foreach (['beforeSaveEntity', 'afterSaveEntity'] as $hook) {
+            $method = new \ReflectionMethod($controller, $hook);
+            $method->setAccessible(true);
+            $method->invoke($controller, $request, $row, false);
+        }
+        $row->save();
+
+        $this->assertCount(0, $this->catlabApi->sendEmailCalls);
+        $row->refresh();
+        $this->assertSame('originaltoken', $row->token);
+        $this->assertSame(GroupMemberRoles::ADMIN, $row->role);
+    }
+
+    public function testEditingTheRoleOfAnOpenInvitationSendsNothing()
+    {
+        $row = new GroupMember();
+        $row->group()->associate($this->group);
+        $row->name = 'Invitee';
+        $row->email = 'invitee@example.com';
+        $row->role = GroupMemberRoles::MEMBER;
+        $row->save();
+
+        $this->assertRoleEditKeepsTokenAndSendsNoMail($row);
+    }
+
+    public function testEditingTheRoleOfAnAcceptedMemberSendsNothing()
+    {
+        $user = $this->createUser();
+        $row = new GroupMember();
+        $row->group()->associate($this->group);
+        $row->user()->associate($user);
+        $row->name = 'Member';
+        $row->email = $user->email;
+        $row->role = GroupMemberRoles::MEMBER;
+        $row->save();
+
+        $this->assertRoleEditKeepsTokenAndSendsNoMail($row);
+    }
 }

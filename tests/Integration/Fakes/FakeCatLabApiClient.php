@@ -109,13 +109,25 @@ class FakeCatLabApiClient extends ApiClient
     /** @var \App\Models\User|null the user the factory last built a client for */
     public $currentUser = null;
 
-    public function sendEmail($subject, $body, $target = null, $fromName = null)
+    /** @var \Throwable|null thrown only for a call that carries attachments (accounts refusing the file) */
+    public $sendEmailExceptionWithAttachments = null;
+
+    /** @var int every sendEmail() invocation, including the ones that throw */
+    public $sendEmailAttempts = 0;
+
+    public function sendEmail($subject, $body, $target = null, $fromName = null, $attachments = [])
     {
+        $this->sendEmailAttempts++;
+
         if ($this->sendEmailException) {
             throw $this->sendEmailException;
         }
 
-        $this->sendEmailCalls[] = ['subject' => $subject, 'body' => $body, 'target' => $target, 'fromName' => $fromName, 'user' => $this->currentUser];
+        if ($this->sendEmailExceptionWithAttachments && !empty($attachments)) {
+            throw $this->sendEmailExceptionWithAttachments;
+        }
+
+        $this->sendEmailCalls[] = ['subject' => $subject, 'body' => $body, 'target' => $target, 'fromName' => $fromName, 'attachments' => $attachments, 'user' => $this->currentUser];
 
         return true;
     }

@@ -395,9 +395,10 @@ class EmailTemplates
                 $placeholders += [
                     'team.name' => 'Naam van het team',
                     'invitation.name' => 'Naam van de uitgenodigde',
-                    'inviter.name' => 'Naam van wie uitnodigt',
+                    'inviter.name' => 'Naam van wie uitnodigt, of "Team <team>" zonder gebruikersnaam',
+                    'team.events' => 'Lijst met de komende quizzen van het team (leeg zonder quizzen)',
                     'invitation.url' => 'Link om de uitnodiging te accepteren',
-                    'invitation.button' => 'Knop "Accepteren" met de link',
+                    'invitation.button' => 'Knop "Ik speel mee" met de link',
                 ];
                 break;
         }
@@ -406,6 +407,8 @@ class EmailTemplates
             case self::CONFIRMATION:
                 $placeholders += [
                     'team.url' => 'Link naar de teampagina (leeg zonder team)',
+                    'order.invite_url' => 'Link om teamgenoten uit te nodigen, voor een eigen formulering (leeg zonder team)',
+                    'order.invite' => 'Standaardzin met een link om teamgenoten uit te nodigen (leeg zonder team); gebruik order.invite_url voor een eigen tekst',
                     'event.dates' => 'Blok met per datum het uur en de locatie',
                     'event.location' => 'Blok met het adres van de locatie, of de livestream',
                 ];
@@ -500,7 +503,8 @@ class EmailTemplates
                     'from' => $user,
                     'group' => $group,
                     'invitation' => $invitation,
-                    'inviteUrl' => action('GroupController@viewInvitation', [ 0, 'VOORBEELD' ])
+                    'orders' => collect([ $order ]),
+                    'inviteUrl' => action('GroupController@acceptInvitation', [ 0, 'VOORBEELD' ])
                 ];
 
             case self::CANCELLATION:
@@ -550,6 +554,11 @@ class EmailTemplates
         switch ($type) {
             case self::CONFIRMATION:
                 $values['team.url'] = $group ? action('GroupController@show', [ $group->id ]) : '';
+                $order = $attributes['order'] ?? null;
+                $values['order.invite_url'] = $order && $order->canInviteTeammates() ? $order->getInviteUrl() : '';
+                $values['order.invite'] = new HtmlString(
+                    \View::make('emails.blocks.invite', $attributes)->render()
+                );
                 $values['event.dates'] = new HtmlString(
                     \View::make('emails.blocks.eventDates', $attributes)->render()
                 );
@@ -574,13 +583,31 @@ class EmailTemplates
 
             case self::GROUP_INVITE:
                 $values['invitation.name'] = $attributes['invitation']->name;
-                $values['inviter.name'] = $attributes['from'] ? $attributes['from']->username : '';
+                $values['inviter.name'] = $this->getInviterName($attributes['from'], $group);
+                $values['team.events'] = new HtmlString(
+                    \View::make('emails.blocks.teamEvents', [ 'orders' => $attributes['orders'] ?? [] ])->render()
+                );
                 $values['invitation.url'] = $attributes['inviteUrl'];
-                $values['invitation.button'] = $this->renderButton($attributes, $attributes['inviteUrl'], 'Accepteren');
+                $values['invitation.button'] = $this->renderButton($attributes, $attributes['inviteUrl'], 'Ik speel mee');
                 break;
         }
 
         return array_intersect_key($values, $this->getPlaceholders($type));
+    }
+
+    /**
+     * Who the team invitation comes from. A username is optional, so someone
+     * without one is shown as the team instead of as an empty name.
+     *
+     * @param User|null $inviter
+     * @param Group $group
+     * @return string
+     */
+    public function getInviterName(?User $inviter, Group $group): string
+    {
+        $username = $inviter ? trim((string) $inviter->username) : '';
+
+        return $username !== '' ? $username : 'Team ' . $group->name;
     }
 
     /**

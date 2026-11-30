@@ -140,6 +140,8 @@ Route::group([
         }
     );
 
+    // Before the CRUD routes, or groups/{id} would catch it.
+    Route::get('groups/{id}/welcome', 'GroupController@welcome');
     \App\Http\Controllers\GroupController::routes('groups', 'GroupController', 'group');
     Route::get('groups/{id}/merge', 'GroupController@mergeGroup');
     Route::post('groups/{id}/merge', 'GroupController@confirmMergeGroup');
@@ -209,6 +211,12 @@ Route::group([
 // often opened on another device); both carry a per-order signature.
 Route::get('orders/{id}/sync', 'OrderController@sync');
 Route::get('orders/{id}/thanks', 'OrderController@thanks');
+// Same access rule as the thanks page: a login that may view the order, or the signature.
+// Public, and each invitation sends a mail. Own prefix, so the register form's limit is not shared.
+Route::post('orders/{id}/invitations', 'OrderInvitationController@store')
+    ->middleware([ 'throttle:20,1,invitations' ]);
+Route::post('orders/{id}/invitations/{invitation}/withdraw', 'OrderInvitationController@withdraw')
+    ->middleware([ 'throttle:20,1,invitations' ]);
 Route::get('orders/{id}/calendar.ics', 'OrderController@calendar');
 
 Route::get('documents/nl/privacy', 'DocumentController@privacy');

@@ -17,6 +17,11 @@
         <env name="CACHE_DRIVER" value="array"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="QUEUE_DRIVER" value="sync"/>
+        <!-- A local .env (bin/local-setup.sh) sets DB_STRICT=false and an
+             APP_URL with a port. The migrations need strict mode, and tests
+             compare URLs against http://localhost. -->
+        <env name="DB_STRICT" value="true"/>
+        <env name="APP_URL" value="http://localhost"/>
         <!-- Dedicated test database on the docker-compose mysql service.
              DB_USERNAME=root because the runner creates the schema; the root
              password equals DB_PASSWORD from .env (see docker-compose.yml). -->
