@@ -105,7 +105,7 @@ All in this repository.
 - An open invitation has a "withdraw" action that deletes it. This frees its place and corrects a typing error. An accepted member can be removed only on the team page, by a team admin.
 - Submit creates one invitation per row and sends one invitation mail per row. It reuses the logic that `afterSaveEntity` has today. Move that logic to a service that both callers use.
 - Access, my call: the same rule as the thanks page itself. A logged-in user who can view the order can invite, and so can a visitor with the signed thanks URL. This lets a guest buyer invite without the claim step.
-- Inviter, my call: the logged-in user, if there is one. For a visitor with the signed URL, the inviter is the order's buyer (`$order->user`). The inviter is the reply-to address, and the mail counts against the inviter's limit in accounts.
+- Inviter, my call: if a user is logged in, that user is the inviter. For a visitor with the signed URL, the inviter is the order's buyer (`$order->user`). The inviter is the reply-to address, and the mail counts against the inviter's limit in accounts.
 - Inviter name in the mail, my call: the username. A guest buyer has no username. In that case the mail says that the team invites the teammate, for example "Team Quizmasters nodigt je uit".
 - Limits, my call: at most 10 open invitations per team, and one invitation per address per team. A second submit of the same address sends nothing and shows the address as already invited. The accounts limit of 20 mails per hour per user still applies. If accounts refuses a mail, show the existing message for that case.
 - The limits live in the shared service, so they apply to the members tab too.
@@ -126,7 +126,7 @@ All in this repository.
 - After acceptance the teammate lands on a short page, my call: "Je bent erbij", with the team name, the upcoming quizzes and the "Toevoegen aan agenda" button for each. Today they land on the generic team page.
 - `SendConfirmationEmailAfterGroupJoin` already sends the confirmation mail after the join. With part 1 that mail carries the calendar file. No change needed there.
 - A team from a guest order has no admin yet. If a teammate accepts before the buyer claims the team, the teammate joins as a plain member.
-- The claim rule changes, my call. Today `OrderController@claim` and `ClaimGuestCheckoutTeams` make the buyer admin only if `Group::hasMembers()` is false. With that rule, one accepted teammate blocks the claim for good. The new rule is: the buyer can claim while the team has no admin. If the buyer is already a plain member, the claim makes that member row admin.
+- The claim rule changes, my call. Today, if `Group::hasMembers()` is true, `OrderController@claim` and `ClaimGuestCheckoutTeams` do not make the buyer admin. With that rule, one accepted teammate blocks the claim for good. The new rule is: the buyer can claim while the team has no admin. If the buyer is already a plain member, the claim makes that member row admin.
 
 ## Tests
 
