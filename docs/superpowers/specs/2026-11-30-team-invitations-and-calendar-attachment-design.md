@@ -128,6 +128,7 @@ All in this repository.
 - `SendConfirmationEmailAfterGroupJoin` already sends the confirmation mail after the join. With part 1 that mail carries the calendar file. No change needed there.
 - A team from a guest order has no admin yet. If a teammate accepts before the buyer claims the team, the teammate joins as a plain member.
 - The claim rule changes, my call. Today `OrderController@claim` and `ClaimGuestCheckoutTeams` refuse the claim of a team that has a member (`Group::hasMembers()`). With that rule, one accepted teammate blocks the claim for good. In the new rule, a team without an admin is open to a claim by the buyer. If the buyer is already a plain member, the claim makes that member row admin.
+- Until the claim, the buyer of such a team is not a member. The confirmation and cancellation mails go to members, so the buyer is added as a recipient for a team without an admin.
 
 ## Tests
 
