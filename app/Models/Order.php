@@ -231,7 +231,7 @@ class Order extends \CatLab\Charon\Laravel\Database\Model implements EuklesModel
         return $this->event && !$this->event->isFinished();
     }
 
-    /** Gates orders/{id}/thanks, the payment return URL (often opened on another device). */
+    /** Gates events/{event}/thanks, the payment return URL (often opened on another device). */
     public function thanksSignature(): string
     {
         return $this->signature('thanks');
@@ -249,7 +249,11 @@ class Order extends \CatLab\Charon\Laravel\Database\Model implements EuklesModel
      */
     public function getThanksUrl(): string
     {
-        return action('OrderController@thanks', [ $this->id, 'sig' => $this->thanksSignature() ]);
+        return action('OrderController@thanks', [
+            $this->event_id,
+            'order' => $this->id,
+            'sig' => $this->thanksSignature()
+        ]);
     }
 
     /**

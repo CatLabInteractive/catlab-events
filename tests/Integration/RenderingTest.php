@@ -155,7 +155,7 @@ class RenderingTest extends IntegrationTestCase
         $order = Order::query()->firstOrFail();
 
         $this->catlabApi->orderStatus = 'CANCELLED';
-        $response = $this->actingAs($user)->get("/orders/{$order->id}/thanks");
+        $response = $this->actingAs($user)->get("/events/{$order->event_id}/thanks?order={$order->id}");
 
         $response->assertStatus(200);
         $this->assertEquals(Order::STATE_CANCELLED, $order->fresh()->state);

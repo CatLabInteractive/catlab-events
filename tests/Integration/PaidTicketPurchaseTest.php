@@ -45,7 +45,7 @@ class PaidTicketPurchaseTest extends IntegrationTestCase
         $this->assertCount(1, $this->catlabApi->sendEmailCalls);
 
         // Step 3: the thanks page renders the confirmation.
-        $this->actingAs($user)->get("/orders/{$order->id}/thanks")->assertStatus(200);
+        $this->actingAs($user)->get("/events/{$order->event_id}/thanks?order={$order->id}")->assertStatus(200);
         $this->assertEquals(Order::STATE_ACCEPTED, $order->fresh()->state);
     }
 

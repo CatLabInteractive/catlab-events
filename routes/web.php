@@ -162,7 +162,7 @@ Route::get('events/{id}', 'EventController@view');
 // Readable event links: /events/86/quiz-in-cafe-sekuurne. The slug is cosmetic; the
 // lookahead keeps the other /events/{event}/... pages (scores, register, ...) theirs.
 Route::get('events/{id}/{slug}', 'EventController@view')
-    ->where('slug', '(?!(scores|waitinglist|register|register-auth)$)[a-z0-9-]+')
+    ->where('slug', '(?!(scores|waitinglist|register|register-auth|thanks)$)[a-z0-9-]+')
     ->name('event_view');
 Route::get('s/{series}/{slug?}', 'SeriesController@view');
 Route::get('e/{event}/{slug?}', 'EventController@view');
@@ -208,7 +208,11 @@ Route::group([
 // Session-less by design (accounts' callback / the payment return URL that is
 // often opened on another device); both carry a per-order signature.
 Route::get('orders/{id}/sync', 'OrderController@sync');
-Route::get('orders/{id}/thanks', 'OrderController@thanks');
+// The event id is in the path and the order id in the query string, so
+// analytics counts one thanks page per event, not one per order.
+Route::get('events/{event}/thanks', 'OrderController@thanks');
+// The old form: return URLs handed to the payment provider before the change.
+Route::get('orders/{id}/thanks', 'OrderController@legacyThanks');
 Route::get('orders/{id}/calendar.ics', 'OrderController@calendar');
 
 Route::get('documents/nl/privacy', 'DocumentController@privacy');

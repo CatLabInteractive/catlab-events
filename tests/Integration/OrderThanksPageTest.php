@@ -40,7 +40,7 @@ class OrderThanksPageTest extends IntegrationTestCase
     {
         list ($order, $user) = $this->acceptedOrder();
 
-        $this->actingAs($user)->get("/orders/{$order->id}/thanks")
+        $this->actingAs($user)->get("/events/{$order->event_id}/thanks?order={$order->id}")
             ->assertStatus(200)
             ->assertSee('order-ticket', false)
             ->assertSee('#' . $order->id)
@@ -61,7 +61,7 @@ class OrderThanksPageTest extends IntegrationTestCase
         $order->play_link = 'https://quizwitz.example/play/abc?lang=nl';
         $order->save();
 
-        $this->actingAs($user)->get("/orders/{$order->id}/thanks")
+        $this->actingAs($user)->get("/events/{$order->event_id}/thanks?order={$order->id}")
             ->assertStatus(200)
             ->assertSee('Start de quiz')
             ->assertSee('https://quizwitz.example/play/abc?lang=nl', false)
@@ -78,7 +78,7 @@ class OrderThanksPageTest extends IntegrationTestCase
         $order->play_link = 'https://quizwitz.example/play/abc?lang=nl';
         $order->save();
 
-        $this->actingAs($user)->get("/orders/{$order->id}/thanks")
+        $this->actingAs($user)->get("/events/{$order->event_id}/thanks?order={$order->id}")
             ->assertStatus(200)
             ->assertDontSee('https://quizwitz.example/play/abc', false)
             ->assertSee('Speelbaar vanaf');
@@ -94,7 +94,7 @@ class OrderThanksPageTest extends IntegrationTestCase
     {
         list ($order, $user) = $this->acceptedOrder();
 
-        $first = $this->actingAs($user)->get("/orders/{$order->id}/thanks")->assertStatus(200);
+        $first = $this->actingAs($user)->get("/events/{$order->event_id}/thanks?order={$order->id}")->assertStatus(200);
         $html = $first->getContent();
 
         // The queue exists in the head, before GTM starts on DOMContentLoaded.
@@ -119,7 +119,7 @@ class OrderThanksPageTest extends IntegrationTestCase
         $first->assertDontSee('window.location', false);
 
         // Reload: same page, no second push.
-        $this->actingAs($user)->get("/orders/{$order->id}/thanks")
+        $this->actingAs($user)->get("/events/{$order->event_id}/thanks?order={$order->id}")
             ->assertStatus(200)
             ->assertDontSee('order.confirmed', false);
     }
