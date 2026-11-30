@@ -122,6 +122,10 @@ class PreviewSeeder extends Seeder
         $e = $this->event($organisation, 'Quiz zonder poster', 'event', null, $venue, 5, $quizavonden, $first->copy()->addWeeks(7));
         $this->ticketCategory($e, 'Ploegticket', 25);
 
+        // A past quiz, for the calendar's history and the "afgelopen" event page.
+        $e = $this->event($organisation, 'Lentequiz', 'event', $this->asset('square.jpg', 1200, 1200), $venue, 4, $quizavonden, Carbon::today()->subWeeks(3)->setTime(20, 0));
+        $this->ticketCategory($e, 'Ploegticket', 20);
+
         $this->cms($organisation);
     }
 

@@ -550,6 +550,12 @@ class Event extends Model implements EuklesModel
             return false;
         }
 
+        // Never "will sell" once it is over, so no price shows on a past quiz
+        // (a sold out one answered 'Uitverkocht' below, not 'Te laat').
+        if ($this->isFinished()) {
+            return false;
+        }
+
         return $this->getNotSellingReason() !== 'Te laat';
     }
 
@@ -731,8 +737,10 @@ class Event extends Model implements EuklesModel
             return false;
         }
 
-        if ($this->startDate && $this->startDate > new \DateTime() && !$this->isFinished()) {
-            return true;
+        // A quiz that is over takes no orders: without this the event page
+        // kept its order button and tickets after the last date.
+        if ($this->isFinished()) {
+            return false;
         }
 
         return true;
@@ -863,7 +871,9 @@ class Event extends Model implements EuklesModel
 
         $output['image'] = $output['images'][0];
 
-        if (count($this->ticketCategories) > 0) {
+        if ($this->isFinished()) {
+            // No offers for a past quiz: search engines would show a price and a ticket link.
+        } elseif (count($this->ticketCategories) > 0) {
             $output['offers'] = [];
             foreach ($this->ticketCategories as $ticketCategory) {
                 /** @var TicketCategory $ticketCategory */

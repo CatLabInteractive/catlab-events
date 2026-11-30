@@ -20,14 +20,14 @@ class RenderingTest extends IntegrationTestCase
 {
     use CreatesEventFixtures;
 
-    /** Saturday 3 October 2026, 20:00. */
-    private function eventOnKnownDate(): Event
+    /** Saturday 3 October 2026, 20:00. Pass a later year for an event that still takes orders. */
+    private function eventOnKnownDate(int $year = 2026): Event
     {
         $event = $this->createEvent($this->createOrganisation());
         $event->eventDates()->delete();
         $event->eventDates()->create([
-            'startDate' => Carbon::create(2026, 10, 3, 20, 0, 0),
-            'endDate' => Carbon::create(2026, 10, 3, 23, 30, 0),
+            'startDate' => Carbon::create($year, 10, 3, 20, 0, 0),
+            'endDate' => Carbon::create($year, 10, 3, 23, 30, 0),
         ]);
         return $event->fresh();
     }
@@ -63,14 +63,44 @@ class RenderingTest extends IntegrationTestCase
 
     public function testTicketSelectionShowsTheMonthInDutch()
     {
-        $event = $this->eventOnKnownDate();
+        // Next year: a past quiz takes no orders, so its ticket selection redirects.
+        $year = (int) date('Y') + 1;
+        $event = $this->eventOnKnownDate($year);
         $this->createTicketCategory($event, 10.0);
 
         $response = $this->actingAs($this->createUser())->get('/events/' . $event->id . '/register');
 
         $response->assertStatus(200);
-        $response->assertSee('oktober 2026');
+        $response->assertSee('oktober ' . $year);
         $response->assertDontSee('October');
+    }
+
+    // -- past events --------------------------------------------------------
+
+    public function testPastEventPageHasNoOrderButtonTicketsOrPrice()
+    {
+        $event = $this->eventOnKnownDate();
+        $this->createTicketCategory($event, 10.0);
+
+        $response = $this->get('/events/' . $event->id);
+
+        $response->assertStatus(200);
+        $response->assertSee('Afgelopen');
+        $response->assertDontSee('/events/' . $event->id . '/register', false);
+        $response->assertDontSee('id="tickets"', false);
+        $response->assertDontSee('&euro;', false);
+        $response->assertDontSee('€', false);
+        $response->assertDontSee('"offers"', false);
+    }
+
+    public function testPastEventTicketSelectionRedirectsToTheEventPage()
+    {
+        $event = $this->eventOnKnownDate();
+        $this->createTicketCategory($event, 10.0);
+
+        $this->actingAs($this->createUser())
+            ->get('/events/' . $event->id . '/register')
+            ->assertRedirect('/events/' . $event->id);
     }
 
     // -- forms that replaced laravelcollective/html -------------------------
