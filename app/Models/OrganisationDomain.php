@@ -29,6 +29,7 @@ use CatLab\Charon\Laravel\Database\Model;
  * request belongs to is looked up by its host here (Organisation::
  * getFromDomainOrFirst), and with seo.canonical_redirect on, requests on
  * the other domains of an organisation are 301'd to the one is_canonical.
+ * The front page of such a domain goes to home_path when it has one.
  * Written through App\Services\OrganisationDomains.
  *
  * Class OrganisationDomain
@@ -36,7 +37,7 @@ use CatLab\Charon\Laravel\Database\Model;
  */
 class OrganisationDomain extends Model
 {
-    protected $fillable = [ 'domain', 'is_canonical' ];
+    protected $fillable = [ 'domain', 'is_canonical', 'home_path' ];
 
     protected $casts = [
         'is_canonical' => 'boolean',

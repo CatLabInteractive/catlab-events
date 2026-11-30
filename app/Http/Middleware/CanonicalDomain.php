@@ -32,6 +32,10 @@ use Illuminate\Http\Request;
  * domain (organisation_domains.is_canonical), with a 301 so search engines
  * move their ranking along. Behind config('seo.canonical_redirect').
  *
+ * The front page of a secondary domain goes to its home_path when it has
+ * one (tickets.quizfabriek.be/ to the series page on www), since the front
+ * page of the canonical domain can be a different page altogether.
+ *
  * Only GET and HEAD redirect: a POST (payment webhook, form) would lose its
  * body on the way.
  *
@@ -59,26 +63,48 @@ class CanonicalDomain
             return $next($request);
         }
 
-        $canonicalHost = $this->canonicalHostFor($request->getHost());
+        $domain = OrganisationDomain::where('domain', '=', $request->getHost())->first();
+        $canonicalHost = $domain ? $this->canonicalHostFor($domain) : null;
         if ($canonicalHost === null) {
             return $next($request);
         }
 
-        $target = $request->getScheme() . '://' . $canonicalHost . $request->getRequestUri();
+        $target = $request->getScheme() . '://' . $canonicalHost . $this->targetUri($request, $domain);
 
         return redirect()->to($target, 301);
     }
 
     /**
-     * The canonical domain of the organisation that owns $host, or null when
-     * $host is unknown, is itself canonical, or the organisation has none.
-     * @param string $host
+     * The path and query string to send the request to: its own, or on the
+     * front page the domain's home_path (keeping the query string, so
+     * campaign parameters survive).
+     * @param Request $request
+     * @param OrganisationDomain $domain
+     * @return string
+     */
+    protected function targetUri(Request $request, OrganisationDomain $domain): string
+    {
+        if ($request->path() !== '/' || !$domain->home_path) {
+            return $request->getRequestUri();
+        }
+
+        $query = $request->getQueryString();
+        if ($query === null || $query === '') {
+            return $domain->home_path;
+        }
+
+        return $domain->home_path . (str_contains($domain->home_path, '?') ? '&' : '?') . $query;
+    }
+
+    /**
+     * The canonical domain of the organisation that owns $domain, or null
+     * when $domain is itself canonical or the organisation has none.
+     * @param OrganisationDomain $domain
      * @return string|null
      */
-    protected function canonicalHostFor(string $host): ?string
+    protected function canonicalHostFor(OrganisationDomain $domain): ?string
     {
-        $domain = OrganisationDomain::where('domain', '=', $host)->first();
-        if (!$domain || $domain->is_canonical) {
+        if ($domain->is_canonical) {
             return null;
         }
 
@@ -87,7 +113,7 @@ class CanonicalDomain
             ->orderBy('id')
             ->first();
 
-        if (!$canonical || strcasecmp($canonical->domain, $host) === 0) {
+        if (!$canonical || strcasecmp($canonical->domain, $domain->domain) === 0) {
             return null;
         }
 

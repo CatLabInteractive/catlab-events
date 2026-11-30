@@ -33,6 +33,8 @@ use Illuminate\Validation\ValidationException;
  * reachable:
  *  - a domain is a bare host name (lower case, no scheme, port or path) and
  *    belongs to one organisation only, since requests are matched by host;
+ *  - a home path is a path on the site ("/s/1/quizavond"), never an
+ *    address on another host, since it is glued to the canonical domain;
  *  - an organisation has at most one canonical domain: marking one clears
  *    the mark on the others;
  *  - the domain the admin is working on can't be deleted or renamed (the
@@ -60,6 +62,23 @@ class OrganisationDomains
     }
 
     /**
+     * "https://www.example.be/s/1/quiz?x=1" and "s/1/quiz?x=1" →
+     * "/s/1/quiz?x=1". Empty, or the front page itself, is no home path.
+     * @param mixed $path
+     * @return string|null
+     */
+    public static function normaliseHomePath($path): ?string
+    {
+        $path = trim((string) $path);
+
+        $path = preg_replace('#^[a-z][a-z0-9+.-]*://[^/?\#]*#i', '', $path);
+        $path = preg_replace('/#.*$/', '', $path);
+        $path = '/' . ltrim($path, '/');
+
+        return $path === '/' ? null : $path;
+    }
+
+    /**
      * @param OrganisationDomain $domain
      * @param string|null $currentHost The host the admin is on.
      * @return OrganisationDomain
@@ -69,6 +88,7 @@ class OrganisationDomains
     {
         $domain->domain = self::normalise($domain->domain);
         $domain->is_canonical = (bool) $domain->is_canonical;
+        $domain->home_path = self::normaliseHomePath($domain->home_path);
 
         $this->validate($domain);
 
@@ -121,7 +141,10 @@ class OrganisationDomains
 
         Validator::make([
             'domain' => $domain->domain,
+            'home_path' => $domain->home_path,
         ], [
+            // No spaces or control characters: it ends up in a Location header.
+            'home_path' => [ 'nullable', 'string', 'max:255', 'regex:/^\/[^\s\\\\]*$/' ],
             'domain' => [
                 'required',
                 'string',
@@ -133,8 +156,10 @@ class OrganisationDomains
         ], [
             'domain.regex' => 'Vul enkel de domeinnaam in, bijvoorbeeld www.quizfabriek.be.',
             'domain.unique' => 'Dit domein is al in gebruik.',
+            'home_path.regex' => 'Vul een pad op deze site in, bijvoorbeeld /s/1/quizavond.',
         ], [
             'domain' => 'domein',
+            'home_path' => 'startpagina',
         ])->validate();
     }
 

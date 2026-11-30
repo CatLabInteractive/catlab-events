@@ -179,4 +179,38 @@ class SeoTest extends IntegrationTestCase
         $this->get('http://www.example.test/over-ons')->assertStatus(200);
         $this->get('http://unknown.example.test/over-ons')->assertStatus(200);
     }
+
+    public function testTheFrontPageOfASecondaryDomainGoesToItsHomePath()
+    {
+        $organisation = $this->createOrganisation();
+        $tickets = $this->createOrganisationDomain($organisation, 'tickets.example.test');
+        $tickets->home_path = '/s/1/quizavond';
+        $tickets->save();
+        $canonical = $this->createOrganisationDomain($organisation, 'www.example.test');
+        $canonical->is_canonical = true;
+        // Ignored on the canonical domain: its front page is served.
+        $canonical->home_path = '/elders';
+        $canonical->save();
+        $this->createPage($organisation, 'over-ons');
+
+        config([ 'seo.canonical_redirect' => true ]);
+        $this->actAsHost('tickets.example.test');
+
+        $this->get('http://tickets.example.test/')
+            ->assertStatus(301)
+            ->assertRedirect('http://www.example.test/s/1/quizavond');
+
+        // Campaign parameters travel along
+        $this->get('http://tickets.example.test/?utm_source=mail')
+            ->assertStatus(301)
+            ->assertRedirect('http://www.example.test/s/1/quizavond?utm_source=mail');
+
+        // Every other path keeps going to the same path
+        $this->get('http://tickets.example.test/over-ons')
+            ->assertStatus(301)
+            ->assertRedirect('http://www.example.test/over-ons');
+
+        $this->actAsHost('www.example.test');
+        $this->assertNotSame(301, $this->get('http://www.example.test/')->getStatusCode());
+    }
 }
