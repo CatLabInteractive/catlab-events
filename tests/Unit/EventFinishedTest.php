@@ -32,6 +32,8 @@ class EventFinishedTest extends TestCase
         $event->setRelation('venue', null);
         $event->setRelation('poster', null);
         $event->setRelation('logo', null);
+        $event->setRelation('livestream', null);
+        $event->setRelation('authors', new Collection());
         return $event;
     }
 
