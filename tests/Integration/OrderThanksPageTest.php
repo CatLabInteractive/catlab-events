@@ -84,6 +84,46 @@ class OrderThanksPageTest extends IntegrationTestCase
             ->assertSee('Speelbaar vanaf');
     }
 
+    /**
+     * The purchase event for Google Tag Manager: pushed once, on the first
+     * view of an accepted order, under the keys the container's variables
+     * read, without depending on the container having loaded and without
+     * navigating away (which would cancel the tracking requests).
+     */
+    public function testFirstViewPushesOrderConfirmedOnce()
+    {
+        list ($order, $user) = $this->acceptedOrder();
+
+        $first = $this->actingAs($user)->get("/orders/{$order->id}/thanks")->assertStatus(200);
+        $html = $first->getContent();
+
+        // The queue exists in the head, before GTM starts on DOMContentLoaded.
+        $this->assertLessThan(
+            strpos($html, "addEventListener('DOMContentLoaded', function () {(function(w,d,s,l,i)"),
+            strpos($html, 'window.dataLayer = window.dataLayer || [];')
+        );
+
+        $this->assertSame(1, preg_match('/window\.dataLayer\.push\((\{.*?\})\);/s', $html, $match));
+        $pushed = json_decode($match[1], true);
+
+        $this->assertSame('order.confirmed', $pushed['event']);
+        $this->assertSame($order->id, $pushed['orderId']);
+        $this->assertSame($order->event->name, $pushed['orderEvent']);
+        $this->assertSame($order->event->id, $pushed['orderEventId']);
+        $this->assertSame($order->ticketCategory->name, $pushed['ticketCategory']);
+        $this->assertSame($order->ticketCategory->id, $pushed['ticketCategoryId']);
+        // A free ticket still reports a number.
+        $this->assertSame(0, (int)$pushed['orderPrice']);
+        $this->assertIsNumeric($pushed['orderPrice']);
+
+        $first->assertDontSee('window.location', false);
+
+        // Reload: same page, no second push.
+        $this->actingAs($user)->get("/orders/{$order->id}/thanks")
+            ->assertStatus(200)
+            ->assertDontSee('order.confirmed', false);
+    }
+
     public function testCalendarNeedsSignatureOrOwnership()
     {
         list ($order, $user) = $this->acceptedOrder();

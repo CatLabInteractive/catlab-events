@@ -145,10 +145,34 @@ class OrderController extends Controller
                 'isGuestCheckout' => (bool)$order->is_guest_checkout,
                 'calendarUrl' => action('OrderController@calendar', [ $order->id, 'sig' => $order->thanksSignature() ]),
                 'trackConversion' => $trackConversion,
-                'redirectUrl' => $order->getThanksUrl(),
+                'trackerData' => $trackConversion ? self::trackerData($order) : null,
                 'retryUrl' => $retryUrl
             ]
         );
+    }
+
+    /**
+     * The purchase event pushed to the GTM data layer on the thanks page.
+     * The container's data layer variables read exactly these keys.
+     *
+     * @param Order $order
+     * @return array
+     */
+    public static function trackerData(Order $order): array
+    {
+        $ticketCategory = $order->ticketCategory;
+        $event = $ticketCategory->event;
+
+        return [
+            'event' => 'order.confirmed',
+            'orderId' => $order->id,
+            'orderEvent' => $event->name,
+            'orderEventId' => $event->id,
+            'ticketCategory' => $ticketCategory->name,
+            'ticketCategoryId' => $ticketCategory->id,
+            // What this order costs (a subsidised UiTPAS tariff included), 0 for a free ticket.
+            'orderPrice' => (float)$order->getTicketPriceCalculator()->getTotalPrice()
+        ];
     }
 
     /**

@@ -207,33 +207,38 @@
     </div>
 
     @if($trackConversion)
+        {{--
+            Purchase event for Google Tag Manager (Matomo goal + ecommerce
+            order, Google Ads, Meta, Reddit). The keys are read by data layer
+            variables in the container: do not rename them.
 
+            The controller sets $trackConversion on the first view of an
+            accepted order only (orders.tracker_sent), so a reload does not
+            push again. The page is NOT reloaded after the push: a navigation
+            cancels the tracking requests that are still under way.
+        --}}
         <script type="text/javascript">
-
-            // load the page again to avoid double tracking.
-            var redirect_url = '{{ $redirectUrl }}';
-            // fallback
-            setTimeout(function() {
-                window.location = redirect_url;
-            }, 2000);
-
-
-            var trackerData = {!! json_encode([
-                'event' => 'order.confirmed',
-                'orderId' => $order->id,
-                'orderEvent' => $order->ticketCategory->event->name,
-                'orderEventId' => $order->ticketCategory->event->id,
-                'ticketCategory' => $order->ticketCategory->name,
-                'ticketCategoryId' => $order->ticketCategory->id,
-                'orderPrice' => $order->ticketCategory->getTotalPrice()
-            ]) !!};
-
-            trackerData.eventCallback = function() {
-                window.location = redirect_url;
-            };
-
-            dataLayer.push(trackerData);
-
+            window.dataLayer = window.dataLayer || [];
+            window.dataLayer.push({!! json_encode($trackerData, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!});
+        </script>
+    @elseif($order->isPending())
+        {{--
+            Payment not confirmed yet: look again a few times, so the page
+            (and the purchase event above) follows once the order is accepted.
+        --}}
+        <script type="text/javascript">
+            (function () {
+                var key = 'order-thanks-poll-{{ $order->id }}';
+                var tries = 0;
+                try { tries = parseInt(sessionStorage.getItem(key) || '0', 10); } catch (e) {}
+                if (tries >= 8) {
+                    return;
+                }
+                setTimeout(function () {
+                    try { sessionStorage.setItem(key, String(tries + 1)); } catch (e) {}
+                    window.location.reload();
+                }, 4000 + tries * 2000);
+            })();
         </script>
     @endif
 
