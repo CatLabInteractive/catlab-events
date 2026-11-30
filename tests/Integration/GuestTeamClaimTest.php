@@ -155,7 +155,28 @@ class GuestTeamClaimTest extends IntegrationTestCase
 
         event(new OrderCancelled($order, true));
 
+        // The member loop sends to the buyer's address (see sendCancellationEmail):
+        // one plain member, so exactly one mail, and none to the teammate.
         $targets = array_column($this->catlabApi->sendEmailCalls, 'target');
-        $this->assertContains($buyer->email, $targets);
+        $this->assertSame([ $buyer->email ], $targets);
+    }
+
+    public function testBuyerOfANonGuestOrderGetsNoClaimMail()
+    {
+        [ $order, $buyer ] = $this->paidGuestOrder();
+        $order->is_guest_checkout = false;
+        $order->state = Order::STATE_PENDING;
+        $order->save();
+        $teammate = $this->createUser();
+        $this->addPlainMember($order->group, $teammate);
+
+        $this->catlabApi->orderStatus = 'ACCEPTED';
+        $this->get("/orders/{$order->id}/sync?sig=" . $order->syncSignature())->assertStatus(200);
+
+        $targets = array_column($this->catlabApi->sendEmailCalls, 'target');
+        $this->assertSame([ $teammate->email ], $targets);
+        foreach ($this->catlabApi->sendEmailCalls as $call) {
+            $this->assertStringNotContainsString('Team beheren', $call['body']);
+        }
     }
 }

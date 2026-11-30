@@ -70,7 +70,7 @@ class SendConfirmationEmail extends SendEmail
                 // A teammate may have joined before the buyer of a guest
                 // checkout claimed the team. The buyer still needs the claim
                 // link, unless they are a member and were mailed just now.
-                if (!$buyerIsMember && $order->user && !$order->group->hasAdmin()) {
+                if (!$buyerIsMember && $order->user && $order->is_guest_checkout && !$order->group->hasAdmin()) {
                     $this->sendClaimMail($order);
                 }
             } elseif ($order->group && $order->user) {
