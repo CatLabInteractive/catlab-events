@@ -31,7 +31,8 @@ use Illuminate\Auth\Events\Login;
  *
  * A guest checkout's team has no members. Logging in through accounts proves
  * the buyer owns the address the order was filed under, so on login the
- * buyer becomes admin of the memberless teams of their paid guest orders.
+ * buyer becomes admin of the teams of their paid guest orders that have no
+ * admin yet (a teammate may have joined before).
  *
  * @package App\Listeners
  */
@@ -54,8 +55,8 @@ class ClaimGuestCheckoutTeams
                 ->get();
 
             foreach ($orders as $order) {
-                if ($order->group && !$order->group->hasMembers()) {
-                    $order->group->addAdmin($user);
+                if ($order->group) {
+                    $order->group->claimFor($user);
                 }
             }
         } catch (\Throwable $e) {

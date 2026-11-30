@@ -194,8 +194,8 @@ class OrderController extends Controller
         abort_unless($order->is_guest_checkout && $order->isAccepted(), 404);
 
         $group = $order->group;
-        if ($group && !$group->hasMembers()) {
-            $group->addAdmin(\Auth::user());
+        if ($group) {
+            $group->claimFor(\Auth::user());
         }
 
         if ($group) {
