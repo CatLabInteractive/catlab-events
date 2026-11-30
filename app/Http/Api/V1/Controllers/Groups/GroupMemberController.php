@@ -98,12 +98,19 @@ class GroupMemberController extends ResourceController
     /**
      * Called before saveEntity
      */
-    protected function beforeSaveEntity(Request $request, GroupMember $member)
+    protected function beforeSaveEntity(Request $request, GroupMember $member, $isNew = false)
     {
         $parent = $this->getParent($request);
         $member->group()->associate($parent);
 
+        // An edit (a role change) must not re-run the rules against the
+        // row's own address, reset its token or mail it again.
+        if (!$isNew) {
+            return $member;
+        }
+
         if ($member->email) {
+            $member->email = trim($member->email);
             try {
                 app(TeamInvitations::class)->guard($parent, $member->email);
             } catch (InvitationException $e) {
@@ -124,7 +131,7 @@ class GroupMemberController extends ResourceController
      */
     protected function afterSaveEntity(Request $request, \Illuminate\Database\Eloquent\Model $entity, $isNew = false)
     {
-        if ($entity->email && filter_var($entity->email, FILTER_VALIDATE_EMAIL)) {
+        if ($isNew && $entity->email && filter_var($entity->email, FILTER_VALIDATE_EMAIL)) {
             // saveEntity() wraps us in a transaction, so throwing here rolls
             // the member back: the inviter sees why and can try again later.
             try {
