@@ -115,7 +115,7 @@ class OrderInvitationController extends Controller
             \Gate::allows('view', $order) || $order->verifyThanksSignature(is_string($signature) ? $signature : null),
             403
         );
-        abort_unless($order->isAccepted() && $order->group && $order->user, 404);
+        abort_unless($order->canInviteTeammates(), 404);
 
         return $order;
     }

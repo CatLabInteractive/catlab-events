@@ -134,7 +134,7 @@ class OrderController extends Controller
 
         // Teammates are invited from here, for a paid order with a team.
         $invite = null;
-        if ($order->isAccepted() && $order->group && $order->user) {
+        if ($order->canInviteTeammates()) {
             $mask = !\Gate::allows('view', $order);
             $service = app(TeamInvitations::class);
             $open = $service->openInvitations($order->group);

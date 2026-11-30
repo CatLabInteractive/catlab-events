@@ -253,14 +253,19 @@ class Order extends \CatLab\Charon\Laravel\Database\Model implements EuklesModel
     }
 
     /**
-     * Whether teammates can be invited: a saved order with a team. An unsaved
-     * order (a preview) has no thanks page to link to.
+     * Whether teammates can be invited from the thanks page: a saved, accepted
+     * order with a team and a buyer. An unsaved order (a preview) has no
+     * thanks page, and an admin-registered guest order has no buyer to
+     * invite on behalf of. The page, its routes and the mails all ask this.
      *
      * @return bool
      */
     public function canInviteTeammates(): bool
     {
-        return (bool) ($this->id && $this->group_id);
+        return $this->id
+            && $this->isAccepted()
+            && $this->group_id
+            && $this->user;
     }
 
     /**

@@ -72,6 +72,41 @@ class ConfirmationMailInviteTest extends IntegrationTestCase
         $this->assertStringNotContainsString('Nodig je teamgenoten uit', $body);
     }
 
+    /**
+     * An admin-registered guest team has no buyer: its thanks page has no
+     * invitation form, so the mail must not link there.
+     */
+    public function testAdminRegisteredGuestTeamGetsNoInvitationLine()
+    {
+        $organisation = $this->createOrganisation();
+        $event = $this->createEvent($organisation);
+        $event->requires_team = true;
+        $event->save();
+        $category = $this->createTicketCategory($event, 10.0);
+        $admin = $this->createUser();
+        $admin->admin = true;
+        $admin->save();
+        $organisation->users()->attach($admin, [ 'role' => Organisation::ROLE_ADMIN ]);
+
+        $this->actingAs($admin)->post("/admin/events/{$event->id}/guests", [
+            'name' => 'De Gasten',
+            'email' => 'gasten@example.test',
+            'ticketCategory' => $category->id
+        ])->assertRedirect();
+
+        $order = Order::query()->firstOrFail();
+        $this->assertTrue($order->isGuest());
+        $this->assertNotNull($order->group_id);
+        $this->assertNull($order->user_id);
+        $this->assertFalse($order->canInviteTeammates());
+
+        $this->assertCount(1, $this->catlabApi->sendEmailCalls);
+        $body = $this->catlabApi->sendEmailCalls[0]['body'];
+        $this->assertStringContainsString('Voorbereiding', $body);
+        $this->assertStringNotContainsString('Nodig je teamgenoten uit', $body);
+        $this->assertStringNotContainsString('/thanks', $body);
+    }
+
     public function testInviteUrlPlaceholderIsEmptyForATeamlessOrder()
     {
         $organisation = $this->createOrganisation();
