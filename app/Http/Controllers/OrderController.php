@@ -257,12 +257,12 @@ class OrderController extends Controller
         );
         abort_unless($order->isAccepted(), 404);
 
-        $content = app(\App\Services\OrderCalendar::class)->render($order);
-        $filename = \Illuminate\Support\Str::slug($order->event->name) ?: 'quiz';
+        $calendar = app(\App\Services\OrderCalendar::class);
+        $content = $calendar->render($order);
 
         return response($content, 200, [
             'Content-Type' => 'text/calendar; charset=utf-8',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '.ics"',
+            'Content-Disposition' => 'attachment; filename="' . $calendar->filename($order) . '"',
         ]);
     }
 

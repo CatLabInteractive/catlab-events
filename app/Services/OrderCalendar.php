@@ -12,6 +12,47 @@ use App\Models\Order;
 class OrderCalendar
 {
     /**
+     * Name of the download, also used for the mail attachment.
+     *
+     * @param Order $order
+     * @return string
+     */
+    public function filename(Order $order): string
+    {
+        return (\Illuminate\Support\Str::slug($order->event->name) ?: 'quiz') . '.ics';
+    }
+
+    /**
+     * The calendar as a mail attachment, in the shape laravel-catlab-accounts
+     * 4.6 takes as the fifth argument of sendEmail(). Empty when there is
+     * nothing to put in the agenda: an unpaid order, or no date with a start time.
+     *
+     * @param Order $order
+     * @return array
+     */
+    public function attachments(Order $order): array
+    {
+        if (!$order->isAccepted()) {
+            return [];
+        }
+
+        $hasStart = $order->ticketCategory->eventDates->contains(function (EventDate $eventDate) {
+            return (bool)$eventDate->startDate;
+        });
+        if (!$hasStart) {
+            return [];
+        }
+
+        return [
+            [
+                'filename' => $this->filename($order),
+                'contentType' => 'text/calendar',
+                'content' => $this->render($order),
+            ]
+        ];
+    }
+
+    /**
      * @param Order $order
      * @return string
      */
