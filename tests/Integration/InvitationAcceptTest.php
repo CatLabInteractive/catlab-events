@@ -152,6 +152,46 @@ class InvitationAcceptTest extends IntegrationTestCase
         $this->assertStringContainsString('UID:order-' . $order->id . '-date-', $call['attachments'][0]['content']);
     }
 
+    /**
+     * An event with one ticket category per date: the invitation mail and
+     * the welcome page name the order's own date, as the .ics file does.
+     */
+    public function testInvitationMailAndWelcomePageShowTheOrdersOwnDate()
+    {
+        $event = $this->order->event;
+        $first = $event->eventDates()->firstOrFail();
+        $second = $event->eventDates()->create([
+            'startDate' => Carbon::now()->addDays(20)->setTime(20, 0),
+            'endDate' => Carbon::now()->addDays(20)->setTime(23, 0),
+        ]);
+        $category = $this->createTicketCategory($event, 10);
+        $category->eventDates()->sync([ $second->id ]);
+        $this->order->ticketCategory()->associate($category);
+        $this->order->save();
+
+        $this->assertEquals($second->startDate, $this->order->fresh()->getFirstStartDate());
+
+        $mailFormat = function ($date) {
+            return (new Carbon($date))->translatedFormat('l j F Y');
+        };
+        $pageFormat = function ($date) {
+            return (new Carbon($date))->locale('nl')->translatedFormat('l j F Y \o\m H:i');
+        };
+
+        $invitation = app(TeamInvitations::class)
+            ->invite($this->group, $this->captain, 'Tweede', 'tweede@example.com');
+        $body = $this->catlabApi->sendEmailCalls[0]['body'];
+        $this->assertStringContainsString($mailFormat($second->startDate), $body);
+        $this->assertStringNotContainsString($mailFormat($first->startDate), $body);
+
+        $this->actingAs($this->invitee)
+            ->get('/invitations/' . $invitation->id . '/' . $invitation->token . '/accept');
+        $this->actingAs($this->invitee)->get('/groups/' . $this->group->id . '/welcome')
+            ->assertOk()
+            ->assertSee($pageFormat($second->startDate))
+            ->assertDontSee($pageFormat($first->startDate));
+    }
+
     public function testWelcomePageIsForMembersOnly()
     {
         $this->actingAs($this->invitee)->get('/groups/' . $this->group->id . '/welcome')

@@ -20,7 +20,7 @@
         @foreach($orders as $order)
             <p>
                 <strong>{{ $order->event->name }}</strong><br>
-                {{ $order->event->startDate->copy()->locale('nl')->translatedFormat('l j F Y \o\m H:i') }}<br>
+                {{ $order->getFirstStartDate()->copy()->locale('nl')->translatedFormat('l j F Y \o\m H:i') }}<br>
                 <a href="{{ action('OrderController@calendar', [ $order->id ]) }}" class="btn btn-default">Toevoegen aan agenda</a>
             </p>
         @endforeach

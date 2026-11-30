@@ -6,7 +6,7 @@
         @foreach ($orders as $order)
             <li>
                 <strong>{{ $order->event->name }}</strong>,
-                {{ $order->event->startDate->translatedFormat('l j F Y') }}
+                {{ $order->getFirstStartDate()->translatedFormat('l j F Y') }}
             </li>
         @endforeach
     </ul>
