@@ -126,7 +126,7 @@ All in this repository.
 - After acceptance the teammate lands on a short page, my call: "Je bent erbij", with the team name, the upcoming quizzes and the "Toevoegen aan agenda" button for each. Today they land on the generic team page.
 - `SendConfirmationEmailAfterGroupJoin` already sends the confirmation mail after the join. With part 1 that mail carries the calendar file. No change needed there.
 - A team from a guest order has no admin yet. If a teammate accepts before the buyer claims the team, the teammate joins as a plain member.
-- The claim rule changes, my call. Today, if `Group::hasMembers()` is true, `OrderController@claim` and `ClaimGuestCheckoutTeams` do not make the buyer admin. With that rule, one accepted teammate blocks the claim for good. The new rule is: the buyer can claim while the team has no admin. If the buyer is already a plain member, the claim makes that member row admin.
+- The claim rule changes, my call. Today `OrderController@claim` and `ClaimGuestCheckoutTeams` refuse the claim of a team that has a member (`Group::hasMembers()`). With that rule, one accepted teammate blocks the claim for good. In the new rule, a team without an admin is open to a claim by the buyer. If the buyer is already a plain member, the claim makes that member row admin.
 
 ## Tests
 
