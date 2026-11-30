@@ -206,6 +206,24 @@
         </div>
     </div>
 
+    @if($matomoCommands)
+        {{--
+            The order was made in another browser (see App\Services\MatomoOrigin).
+            Queued here, before Google Tag Manager loads Matomo on
+            DOMContentLoaded, so the page view and the order below are
+            counted for the buyer's own visitor and campaign.
+        --}}
+        <script type="text/javascript">
+            (function () {
+                var matomoOrigin = {!! json_encode($matomoCommands, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!};
+                window._paq = window._paq || [];
+                for (var i = 0; i < matomoOrigin.length; i++) {
+                    window._paq.push(matomoOrigin[i]);
+                }
+            })();
+        </script>
+    @endif
+
     @if($trackConversion)
         {{--
             Purchase event for Google Tag Manager (Matomo goal + ecommerce

@@ -56,6 +56,11 @@ class Order extends \CatLab\Charon\Laravel\Database\Model implements EuklesModel
      */
     const UNSIGNED_SYNC_FOR_ORDERS_CREATED_BEFORE = '2026-08-28 00:00:00';
 
+    protected $casts = [
+        // See App\Services\MatomoOrigin.
+        'matomo_origin' => 'array'
+    ];
+
     /**
      * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
      */

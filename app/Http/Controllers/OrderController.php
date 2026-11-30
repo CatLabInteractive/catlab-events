@@ -23,6 +23,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Order;
+use App\Services\MatomoOrigin;
 
 /**
  * Class OrderController
@@ -101,10 +102,21 @@ class OrderController extends Controller
 
         $order->synchronize($forceTrigger);
 
+        // Another browser than the one that made the order (an in-app
+        // browser hands the payment return to Safari or Chrome): let Matomo
+        // go on as the buyer's visitor, with the buyer's campaign, until the
+        // order is reported.
+        $matomoCommands = [];
+        if (!$order->tracker_sent) {
+            $matomoCommands = MatomoOrigin::trackerCommands($order->matomo_origin, \Request::instance());
+        }
+
         $trackConversion = !!$forceTracker;
         if ($order->isAccepted() && !$order->tracker_sent) {
             $trackConversion = true;
             $order->tracker_sent = 1;
+            // Reported from here on: the visitor is no longer needed.
+            $order->matomo_origin = null;
             $order->save();
         }
 
@@ -144,6 +156,7 @@ class OrderController extends Controller
                 'email' => $email,
                 'isGuestCheckout' => (bool)$order->is_guest_checkout,
                 'calendarUrl' => action('OrderController@calendar', [ $order->id, 'sig' => $order->thanksSignature() ]),
+                'matomoCommands' => $matomoCommands,
                 'trackConversion' => $trackConversion,
                 'trackerData' => $trackConversion ? self::trackerData($order) : null,
                 'retryUrl' => $retryUrl
