@@ -395,9 +395,10 @@ class EmailTemplates
                 $placeholders += [
                     'team.name' => 'Naam van het team',
                     'invitation.name' => 'Naam van de uitgenodigde',
-                    'inviter.name' => 'Naam van wie uitnodigt',
+                    'inviter.name' => 'Naam van wie uitnodigt, of "Team <team>" zonder gebruikersnaam',
+                    'team.events' => 'Lijst met de komende quizzen van het team (leeg zonder quizzen)',
                     'invitation.url' => 'Link om de uitnodiging te accepteren',
-                    'invitation.button' => 'Knop "Accepteren" met de link',
+                    'invitation.button' => 'Knop "Ik speel mee" met de link',
                 ];
                 break;
         }
@@ -500,7 +501,8 @@ class EmailTemplates
                     'from' => $user,
                     'group' => $group,
                     'invitation' => $invitation,
-                    'inviteUrl' => action('GroupController@viewInvitation', [ 0, 'VOORBEELD' ])
+                    'orders' => collect([ $order ]),
+                    'inviteUrl' => action('GroupController@acceptInvitation', [ 0, 'VOORBEELD' ])
                 ];
 
             case self::CANCELLATION:
@@ -574,9 +576,14 @@ class EmailTemplates
 
             case self::GROUP_INVITE:
                 $values['invitation.name'] = $attributes['invitation']->name;
-                $values['inviter.name'] = $attributes['from'] ? $attributes['from']->username : '';
+                // Someone without a username (it is optional) is not shown as an empty name.
+                $inviterName = $attributes['from'] ? trim((string) $attributes['from']->username) : '';
+                $values['inviter.name'] = $inviterName !== '' ? $inviterName : 'Team ' . $group->name;
+                $values['team.events'] = new HtmlString(
+                    \View::make('emails.blocks.teamEvents', [ 'orders' => $attributes['orders'] ?? [] ])->render()
+                );
                 $values['invitation.url'] = $attributes['inviteUrl'];
-                $values['invitation.button'] = $this->renderButton($attributes, $attributes['inviteUrl'], 'Accepteren');
+                $values['invitation.button'] = $this->renderButton($attributes, $attributes['inviteUrl'], 'Ik speel mee');
                 break;
         }
 

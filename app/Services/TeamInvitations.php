@@ -79,7 +79,8 @@ class TeamInvitations
                 'from' => $inviter,
                 'group' => $invitation->group,
                 'invitation' => $invitation,
-                'inviteUrl' => action('GroupController@viewInvitation', [ $invitation->id, $invitation->token ])
+                'orders' => $this->upcomingOrders($invitation->group),
+                'inviteUrl' => action('GroupController@acceptInvitation', [ $invitation->id, $invitation->token ])
             ]
         );
 

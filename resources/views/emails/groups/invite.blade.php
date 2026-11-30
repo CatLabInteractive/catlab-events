@@ -8,14 +8,20 @@
     </p>
 
     <p>
-        {{ $from->username }} heeft je toegevoegd aan het team "{{ $group->name }}"
+        @if ($from && $from->username)
+            {{ $from->username }} heeft je uitgenodigd om mee te spelen met team "{{ $group->name }}".
+        @else
+            Team {{ $group->name }} nodigt je uit om mee te spelen.
+        @endif
     </p>
+
+    @include('emails.blocks.teamEvents', [ 'orders' => $orders ?? [] ])
 
     <p>
-        Klik op de onderstaande link om je lidmaatschap te accepteren.
+        Klik op de knop om mee te spelen.
     </p>
 
-    @include('emails.blocks.button', [ 'url' => $inviteUrl, 'label' => 'Accepteren' ])
+    @include('emails.blocks.button', [ 'url' => $inviteUrl, 'label' => 'Ik speel mee' ])
 
     <p>
         Veel quizplezier!<br />

@@ -145,7 +145,7 @@ class EmailLayoutTest extends IntegrationTestCase
         $body = $this->preview(EmailTemplates::GROUP_INVITE);
 
         $this->assertStringContainsString('<div id="eigen">', $body);
-        $this->assertStringContainsString('Accepteren', $body);
+        $this->assertStringContainsString('Ik speel mee', $body);
         $this->assertStringNotContainsString('data-mail-header', $body);
     }
 
