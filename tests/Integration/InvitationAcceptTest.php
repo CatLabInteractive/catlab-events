@@ -1,0 +1,152 @@
+<?php
+
+namespace Tests\Integration;
+
+use App\Enum\GroupMemberRoles;
+use App\Models\Group;
+use App\Models\GroupMember;
+use App\Models\Order;
+use App\Models\User;
+use App\Services\TeamInvitations;
+use Carbon\Carbon;
+use Tests\Integration\Concerns\CreatesEventFixtures;
+
+class InvitationAcceptTest extends IntegrationTestCase
+{
+    use CreatesEventFixtures;
+
+    /** @var User */
+    private $captain;
+
+    /** @var User */
+    private $invitee;
+
+    /** @var Group */
+    private $group;
+
+    /** @var Order */
+    private $order;
+
+    /** @var GroupMember */
+    private $invitation;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $organisation = $this->createOrganisation();
+        $this->captain = $this->createUser();
+        $this->captain->username = 'Kapitein';
+        $this->captain->save();
+        $this->invitee = $this->createUser();
+        $venue = $this->createVenue($this->captain);
+
+        $this->group = new Group();
+        $this->group->name = 'Test team';
+        $this->group->save();
+
+        $member = new GroupMember();
+        $member->group()->associate($this->group);
+        $member->user()->associate($this->captain);
+        $member->role = GroupMemberRoles::ADMIN;
+        $member->save();
+
+        $event = $this->createEvent($organisation);
+        $event->name = 'Grote Herfstquiz';
+        $event->venue()->associate($venue);
+        $event->save();
+        $event->eventDates()->delete();
+        $event->unsetRelation('eventDates');
+        $event->eventDates()->create([
+            'startDate' => Carbon::now()->addDays(10),
+            'endDate' => Carbon::now()->addDays(10)->addHours(4),
+        ]);
+
+        $this->order = new Order();
+        $this->order->event()->associate($event);
+        $this->order->group()->associate($this->group);
+        $this->order->user()->associate($this->captain);
+        $this->order->ticketCategory()->associate($this->createTicketCategory($event, 10));
+        $this->order->state = Order::STATE_ACCEPTED;
+        $this->order->save();
+
+        $this->invitation = app(TeamInvitations::class)
+            ->invite($this->group, $this->captain, 'Invitee', 'invitee@example.com');
+        $this->catlabApi->sendEmailCalls = [];
+    }
+
+    private function acceptUrl(): string
+    {
+        return '/invitations/' . $this->invitation->id . '/' . $this->invitation->token . '/accept';
+    }
+
+    public function testOldInvitationLinkRedirectsToAccept()
+    {
+        $this->get('/invitations/' . $this->invitation->id . '/' . $this->invitation->token)
+            ->assertRedirect(action('GroupController@acceptInvitation', [ $this->invitation->id, $this->invitation->token ]));
+    }
+
+    public function testAcceptMakesTheUserAMemberAndShowsTheWelcomePage()
+    {
+        $this->actingAs($this->invitee)->get($this->acceptUrl())
+            ->assertRedirect(action('GroupController@welcome', [ $this->group->id ]));
+
+        $this->assertTrue($this->group->fresh()->isMember($this->invitee));
+
+        $calendar = '/orders/' . $this->order->id . '/calendar.ics';
+        $this->actingAs($this->invitee)->get('/groups/' . $this->group->id . '/welcome')
+            ->assertOk()
+            ->assertSee('Je bent erbij')
+            ->assertSee('Grote Herfstquiz')
+            ->assertSee($calendar);
+
+        // The link carries no signature: being a team member is enough.
+        $this->actingAs($this->invitee)->get($calendar)
+            ->assertOk()
+            ->assertHeader('Content-Type', 'text/calendar; charset=utf-8');
+    }
+
+    public function testAcceptSendsTheConfirmationMailOfTheUpcomingOrder()
+    {
+        $this->actingAs($this->invitee)->get($this->acceptUrl());
+
+        $this->assertCount(1, $this->catlabApi->sendEmailCalls);
+    }
+
+    public function testWelcomePageIsForMembersOnly()
+    {
+        $this->actingAs($this->invitee)->get('/groups/' . $this->group->id . '/welcome')
+            ->assertStatus(403);
+    }
+
+    public function testWithdrawnInvitationLinkShowsAMessage()
+    {
+        $url = $this->acceptUrl();
+        $this->invitation->delete();
+
+        $this->actingAs($this->invitee)->get($url)
+            ->assertStatus(403)
+            ->assertSee('niet geldig');
+    }
+
+    public function testAcceptWithAWrongTokenChangesNothing()
+    {
+        $this->actingAs($this->invitee)
+            ->get('/invitations/' . $this->invitation->id . '/wrong-token/accept')
+            ->assertRedirect(action('GroupController@show', [ $this->group->id ]));
+
+        $this->assertFalse($this->group->fresh()->isMember($this->invitee));
+    }
+
+    public function testAMemberWhoAcceptsAgainGoesToTheWelcomePage()
+    {
+        $existing = new GroupMember();
+        $existing->group()->associate($this->group);
+        $existing->user()->associate($this->invitee);
+        $existing->role = GroupMemberRoles::MEMBER;
+        $existing->save();
+
+        $this->actingAs($this->invitee)->get($this->acceptUrl())
+            ->assertRedirect(action('GroupController@welcome', [ $this->group->id ]));
+    }
+}

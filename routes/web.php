@@ -140,6 +140,8 @@ Route::group([
         }
     );
 
+    // Before the CRUD routes, or groups/{id} would catch it.
+    Route::get('groups/{id}/welcome', 'GroupController@welcome');
     \App\Http\Controllers\GroupController::routes('groups', 'GroupController', 'group');
     Route::get('groups/{id}/merge', 'GroupController@mergeGroup');
     Route::post('groups/{id}/merge', 'GroupController@confirmMergeGroup');
