@@ -32,7 +32,7 @@
                 <p><strong>Dit lukte niet:</strong></p>
                 <ul>
                     @foreach($results['failed'] as $failure)
-                        <li>@if($failure['email'] !== ''){{ $failure['email'] }}: @endif{{ $failure['message'] }}</li>
+                        <li>@if(($failure['name'] ?? '') !== '')<strong>{{ $failure['name'] }}</strong>@if($failure['email'] !== '') ({{ $failure['email'] }})@endif: @elseif($failure['email'] !== ''){{ $failure['email'] }}: @endif{{ $failure['message'] }}</li>
                     @endforeach
                 </ul>
             </div>
@@ -58,7 +58,7 @@
                     </span>
                     <form method="post" action="{{ action('OrderInvitationController@withdraw', [ $order->id, $invitation->id ]) }}" class="order-invite-withdraw">
                         @csrf
-                        <input type="hidden" name="sig" value="{{ request()->get('sig') }}">
+                        <input type="hidden" name="sig" value="{{ $invite['sig'] }}">
                         <button type="submit" class="btn btn-default btn-sm" aria-label="Uitnodiging voor {{ $invitation->name }} intrekken">Intrekken</button>
                     </form>
                 </li>
@@ -69,7 +69,7 @@
     @if($invite['canInviteMore'])
         <form method="post" action="{{ action('OrderInvitationController@store', [ $order->id ]) }}" class="order-invite-form" id="order-invite-form">
             @csrf
-            <input type="hidden" name="sig" value="{{ request()->get('sig') }}">
+            <input type="hidden" name="sig" value="{{ $invite['sig'] }}">
 
             <div class="order-invite-rows" id="order-invite-rows" data-free="{{ $freeSlots }}">
                 @for($i = 0; $i < min(3, $freeSlots); $i++)

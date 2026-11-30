@@ -47,17 +47,17 @@ class OrderInvitationController extends Controller
 
             // The mail limit applies to the inviter, so trying the other rows is pointless.
             if ($stopMessage !== null) {
-                $failed[] = [ 'email' => $shown, 'message' => $stopMessage ];
+                $failed[] = [ 'name' => $name, 'email' => $shown, 'message' => $stopMessage ];
                 continue;
             }
 
             if ($name === '' || mb_strlen($name) > 255) {
-                $failed[] = [ 'email' => $shown, 'message' => 'Vul een naam in (hoogstens 255 tekens).' ];
+                $failed[] = [ 'name' => $name, 'email' => $shown, 'message' => 'Vul een naam in (hoogstens 255 tekens).' ];
                 continue;
             }
 
             if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                $failed[] = [ 'email' => $shown, 'message' => 'Dit is geen geldig e-mailadres.' ];
+                $failed[] = [ 'name' => $name, 'email' => $shown, 'message' => 'Dit is geen geldig e-mailadres.' ];
                 continue;
             }
 
@@ -65,7 +65,7 @@ class OrderInvitationController extends Controller
                 $service->invite($order->group, $inviter, $name, $email);
                 $sent[] = $shown;
             } catch (InvitationException $e) {
-                $failed[] = [ 'email' => $shown, 'message' => $e->userMessage() ];
+                $failed[] = [ 'name' => $name, 'email' => $shown, 'message' => $e->userMessage() ];
                 if ($e->reason === InvitationException::RATE_LIMITED) {
                     $stopMessage = $e->userMessage();
                 }

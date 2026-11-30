@@ -353,4 +353,41 @@ class ThanksPageInvitationTest extends IntegrationTestCase
             ->assertDontSee('members[0][email]', false)
             ->assertSee('p9@example.com');
     }
+
+    public function testAFailedRowIsShownWithItsName()
+    {
+        $order = $this->teamOrder();
+
+        $this->invitePost($order, [ [ 'name' => 'Bo Janssens', 'email' => 'bo-bad' ] ]);
+
+        $failed = session('invitationResults')['failed'];
+        $this->assertSame('Bo Janssens', $failed[0]['name']);
+
+        // The signed URL masks the address, so the name tells which row failed.
+        $this->get($order->getInviteUrl())
+            ->assertSee('Bo Janssens')
+            ->assertSee('geldig');
+    }
+
+    public function testThanksPageWithAnArraySignatureStillRendersForTheBuyer()
+    {
+        $order = $this->teamOrder();
+
+        $this->actingAs($order->user)
+            ->get('/orders/' . $order->id . '/thanks?sig[]=x')
+            ->assertStatus(200)
+            ->assertSee('Nodig je teamgenoten uit');
+    }
+
+    public function testInvitationPostsAreThrottled()
+    {
+        $order = $this->teamOrder();
+
+        for ($i = 0; $i < 20; $i ++) {
+            $this->invitePost($order, [])->assertRedirect();
+        }
+        $this->invitePost($order, [])->assertStatus(429);
+        $this->post('/orders/' . $order->id . '/invitations/1/withdraw', [ 'sig' => $order->thanksSignature() ])
+            ->assertStatus(429);
+    }
 }

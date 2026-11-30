@@ -15,7 +15,7 @@
     @if($orders->isEmpty())
         <p>Het team heeft op dit moment geen komende quiz.</p>
     @else
-        <p>Dit zijn de quizzen waar het team binnenkort aan meedoet. We hebben je de bevestiging ook per mail gestuurd.</p>
+        <p>Dit zijn de quizzen waar het team binnenkort aan meedoet. Je krijgt de bevestiging ook per mail.</p>
 
         @foreach($orders as $order)
             <p>

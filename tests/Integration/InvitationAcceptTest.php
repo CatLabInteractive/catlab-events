@@ -97,6 +97,7 @@ class InvitationAcceptTest extends IntegrationTestCase
         $this->actingAs($this->invitee)->get('/groups/' . $this->group->id . '/welcome')
             ->assertOk()
             ->assertSee('Je bent erbij')
+            ->assertSee('Je krijgt de bevestiging ook per mail.')
             ->assertSee('Grote Herfstquiz')
             ->assertSee($calendar);
 

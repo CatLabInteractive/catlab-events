@@ -145,6 +145,8 @@ class OrderController extends Controller
                 'open' => $open,
                 'canInviteMore' => $open->count() < TeamInvitations::MAX_OPEN,
                 'results' => session('invitationResults'),
+                // Sent back with the forms; a crafted ?sig[]= is not a string.
+                'sig' => is_string(\Request::get('sig')) ? \Request::get('sig') : '',
             ];
         }
 
