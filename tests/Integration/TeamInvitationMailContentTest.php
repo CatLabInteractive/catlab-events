@@ -82,11 +82,12 @@ class TeamInvitationMailContentTest extends IntegrationTestCase
 
     public function testMailNamesTheUpcomingQuizAndLinksStraightToAccept()
     {
-        $this->createUpcomingOrder();
+        $order = $this->createUpcomingOrder();
         $invitation = $this->invite();
         $body = $this->catlabApi->sendEmailCalls[0]['body'];
 
         $this->assertStringContainsString('Grote Herfstquiz', $body);
+        $this->assertStringContainsString($order->event->startDate->copy()->locale('nl')->translatedFormat('l j F Y'), $body);
         $this->assertStringContainsString('Ik speel mee', $body);
         $this->assertStringContainsString('/invitations/' . $invitation->id . '/' . $invitation->token . '/accept', $body);
         $this->assertStringContainsString('agendabestand', $body);
@@ -111,8 +112,10 @@ class TeamInvitationMailContentTest extends IntegrationTestCase
         $this->invite();
         $body = $this->catlabApi->sendEmailCalls[0]['body'];
 
-        $this->assertStringContainsString('Team Test team', $body);
+        $this->assertStringContainsString('Team Test team nodigt je uit om mee te spelen.', $body);
         $this->assertStringNotContainsString(' heeft je', $body);
+        // The team is named in the sentence and once more on its own line, never twice in one sentence.
+        $this->assertSame(2, substr_count($body, 'Test team'));
     }
 
     public function testOwnOrganisationTextCanUseTeamEvents()

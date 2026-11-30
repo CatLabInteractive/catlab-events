@@ -8,11 +8,11 @@
     </p>
 
     <p>
-        @if ($from && $from->username)
-            {{ $from->username }} heeft je uitgenodigd om mee te spelen met team "{{ $group->name }}".
-        @else
-            Team {{ $group->name }} nodigt je uit om mee te spelen.
-        @endif
+        {{ app(\App\Services\EmailTemplates::class)->getInviterName($from, $group) }} nodigt je uit om mee te spelen.
+    </p>
+
+    <p>
+        Je speelt dan mee in team "{{ $group->name }}".
     </p>
 
     @include('emails.blocks.teamEvents', [ 'orders' => $orders ?? [] ])

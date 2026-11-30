@@ -576,9 +576,7 @@ class EmailTemplates
 
             case self::GROUP_INVITE:
                 $values['invitation.name'] = $attributes['invitation']->name;
-                // Someone without a username (it is optional) is not shown as an empty name.
-                $inviterName = $attributes['from'] ? trim((string) $attributes['from']->username) : '';
-                $values['inviter.name'] = $inviterName !== '' ? $inviterName : 'Team ' . $group->name;
+                $values['inviter.name'] = $this->getInviterName($attributes['from'], $group);
                 $values['team.events'] = new HtmlString(
                     \View::make('emails.blocks.teamEvents', [ 'orders' => $attributes['orders'] ?? [] ])->render()
                 );
@@ -588,6 +586,21 @@ class EmailTemplates
         }
 
         return array_intersect_key($values, $this->getPlaceholders($type));
+    }
+
+    /**
+     * Who the team invitation comes from. A username is optional, so someone
+     * without one is shown as the team instead of as an empty name.
+     *
+     * @param User|null $inviter
+     * @param Group $group
+     * @return string
+     */
+    public function getInviterName(?User $inviter, Group $group): string
+    {
+        $username = $inviter ? trim((string) $inviter->username) : '';
+
+        return $username !== '' ? $username : 'Team ' . $group->name;
     }
 
     /**
