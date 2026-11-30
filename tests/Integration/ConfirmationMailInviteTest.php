@@ -1,0 +1,121 @@
+<?php
+
+namespace Tests\Integration;
+
+use App\Models\Order;
+use App\Services\EmailTemplates;
+use App\Models\Organisation;
+use Tests\Integration\Concerns\CreatesEventFixtures;
+
+/**
+ * The confirmation mail offers to invite teammates, instead of telling the
+ * buyer to fill in the team page.
+ */
+class ConfirmationMailInviteTest extends IntegrationTestCase
+{
+    use CreatesEventFixtures;
+
+    /** @return Order a paid guest order with a team, confirmation mail sent */
+    private function confirmedTeamOrder(): Order
+    {
+        $event = $this->createEvent($this->createOrganisation());
+        $event->requires_team = true;
+        $event->save();
+        $category = $this->createTicketCategory($event, 15.0);
+        $this->createUser();
+
+        $this->post("/events/{$event->id}/register", [
+            'category' => $category->id,
+            'email' => 'guest@example.test',
+            'team' => 'De Slimmeriken',
+        ])->assertRedirect();
+
+        $order = Order::query()->firstOrFail();
+        $this->catlabApi->orderStatus = 'ACCEPTED';
+        $this->get("/orders/{$order->id}/sync?sig=" . $order->syncSignature())->assertStatus(200);
+
+        return $order->fresh();
+    }
+
+    public function testConfirmationMailOffersTheInvitationBelowThePreparation()
+    {
+        $order = $this->confirmedTeamOrder();
+
+        $this->assertNotEmpty($this->catlabApi->sendEmailCalls);
+        $body = $this->catlabApi->sendEmailCalls[0]['body'];
+
+        $this->assertStringNotContainsString('Stel de leden van je team in', $body);
+        $this->assertStringContainsString('Nodig je teamgenoten uit', $body);
+        $this->assertStringContainsString(e($order->getInviteUrl()), $body);
+        $this->assertGreaterThan(strpos($body, 'Voorbereiding'), strpos($body, 'Nodig je teamgenoten uit'));
+    }
+
+    public function testOrderWithoutATeamGetsNoInvitationLine()
+    {
+        $event = $this->createEvent($this->createOrganisation());
+        $category = $this->createTicketCategory($event, 15.0);
+        $this->createUser();
+
+        $this->post("/events/{$event->id}/register", [
+            'category' => $category->id,
+            'email' => 'guest@example.test',
+        ])->assertRedirect();
+
+        $order = Order::query()->firstOrFail();
+        $this->assertNull($order->group_id);
+        $this->catlabApi->orderStatus = 'ACCEPTED';
+        $this->get("/orders/{$order->id}/sync?sig=" . $order->syncSignature())->assertStatus(200);
+
+        $this->assertNotEmpty($this->catlabApi->sendEmailCalls);
+        $body = $this->catlabApi->sendEmailCalls[0]['body'];
+        $this->assertStringContainsString('Voorbereiding', $body);
+        $this->assertStringNotContainsString('Nodig je teamgenoten uit', $body);
+    }
+
+    public function testOwnOrganisationTextCanUseTheInviteUrl()
+    {
+        $order = $this->confirmedTeamOrder();
+        $organisation = $order->event->organisation;
+
+        $admin = $this->createUser();
+        $admin->admin = true;
+        $admin->save();
+        $organisation->users()->attach($admin, [ 'role' => Organisation::ROLE_ADMIN ]);
+        $this->actingAs($admin)
+            ->put('/admin/emails/' . EmailTemplates::CONFIRMATION, [ 'fields' => [
+                'subject' => 'Bevestiging',
+                'content' => '<p><a href="{{ order.invite_url }}">Nodig uit</a></p>{{ order.invite }}'
+            ] ])->assertRedirect();
+
+        $this->catlabApi->sendEmailCalls = [];
+        $order->state = Order::STATE_PENDING;
+        $order->save();
+        $this->get("/orders/{$order->id}/sync?sig=" . $order->syncSignature())->assertStatus(200);
+
+        $body = $this->catlabApi->sendEmailCalls[0]['body'];
+        $this->assertStringContainsString('href="' . e($order->getInviteUrl()) . '"', $body);
+        $this->assertStringContainsString('Nodig je teamgenoten uit', $body);
+    }
+
+    public function testPreviewOfTheStarterTextHasNoInvitationLine()
+    {
+        $organisation = $this->createOrganisation();
+        $admin = $this->createUser();
+        $admin->admin = true;
+        $admin->save();
+        $organisation->users()->attach($admin, [ 'role' => Organisation::ROLE_ADMIN ]);
+        $templates = app(EmailTemplates::class);
+
+        $body = $this->actingAs($admin)
+            ->put('/admin/emails/' . EmailTemplates::CONFIRMATION . '/preview', [ 'fields' => [
+                'subject' => 'x',
+                'content' => $templates->getDefaultContent(EmailTemplates::CONFIRMATION)
+            ] ])
+            ->assertStatus(200)
+            ->getContent();
+
+        $this->assertStringContainsString('Voorbereiding', $body);
+        $this->assertStringNotContainsString('Nodig je teamgenoten uit', $body);
+        $this->assertStringNotContainsString('{{', $body);
+    }
+}

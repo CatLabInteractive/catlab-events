@@ -407,6 +407,8 @@ class EmailTemplates
             case self::CONFIRMATION:
                 $placeholders += [
                     'team.url' => 'Link naar de teampagina (leeg zonder team)',
+                    'order.invite_url' => 'Link om teamgenoten uit te nodigen (leeg zonder team)',
+                    'order.invite' => 'Zin met een link om teamgenoten uit te nodigen (leeg zonder team)',
                     'event.dates' => 'Blok met per datum het uur en de locatie',
                     'event.location' => 'Blok met het adres van de locatie, of de livestream',
                 ];
@@ -552,6 +554,12 @@ class EmailTemplates
         switch ($type) {
             case self::CONFIRMATION:
                 $values['team.url'] = $group ? action('GroupController@show', [ $group->id ]) : '';
+                $order = $attributes['order'] ?? null;
+                $canInvite = $order && $order->id && $order->group_id;
+                $values['order.invite_url'] = $canInvite ? $order->getInviteUrl() : '';
+                $values['order.invite'] = new HtmlString(
+                    \View::make('emails.blocks.invite', $attributes)->render()
+                );
                 $values['event.dates'] = new HtmlString(
                     \View::make('emails.blocks.eventDates', $attributes)->render()
                 );
