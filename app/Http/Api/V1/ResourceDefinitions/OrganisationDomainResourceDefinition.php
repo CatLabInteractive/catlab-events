@@ -53,5 +53,12 @@ class OrganisationDomainResourceDefinition extends BaseResourceDefinition
             ->describe('Maximaal één per organisatie. Wanneer de doorverwijzing aanstaat, worden bezoekers van de andere domeinen naar dit domein gestuurd (301). De beheeromgeving blijft op elk domein bereikbaar.')
             ->visible(true, true)
             ->writeable(true, true);
+
+        $this->field('home_path')
+            ->string()
+            ->label('Startpagina')
+            ->describe('Optioneel, enkel voor een domein dat niet het hoofddomein is. Wie de startpagina van dit domein opent, komt op dit pad van het hoofddomein terecht, bijvoorbeeld /s/1/quizavond. Leeg: de startpagina van het hoofddomein.')
+            ->visible(true, true)
+            ->writeable(true, true);
     }
 }

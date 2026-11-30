@@ -45,7 +45,8 @@ class DomainController extends BaseAdminController
         parent::__construct();
 
         $this->widgets()
-            ->forField('domain', new TextWidget([ 'maxlength' => 253, 'required' => 'required', 'placeholder' => 'www.quizfabriek.be' ]));
+            ->forField('domain', new TextWidget([ 'maxlength' => 253, 'required' => 'required', 'placeholder' => 'www.quizfabriek.be' ]))
+            ->forField('home_path', new TextWidget([ 'maxlength' => 255, 'placeholder' => '/s/1/quizavond' ]));
     }
 
     /**

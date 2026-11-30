@@ -150,4 +150,28 @@ class OrganisationDomainAdminTest extends IntegrationTestCase
 
         $this->actingAs($this->admin)->get('http://tickets.example.test/admin/domains')->assertStatus(200);
     }
+
+    public function testAnAdminSetsTheHomePathOfADomain()
+    {
+        $domain = $this->createOrganisationDomain($this->organisation, 'tickets.example.test');
+
+        // Pasted as an address: stored as the path.
+        $this->actingAs($this->admin)->put("/admin/domains/{$domain->id}", [ 'fields' => [
+            'domain' => 'tickets.example.test',
+            'home_path' => 'https://www.example.test/s/1/quizavond',
+        ] ])->assertRedirect(action('Admin\DomainController@index'));
+        $this->assertSame('/s/1/quizavond', $domain->fresh()->home_path);
+
+        $this->actingAs($this->admin)->put("/admin/domains/{$domain->id}", [ 'fields' => [
+            'domain' => 'tickets.example.test',
+            'home_path' => '/s/1/quiz avond',
+        ] ])->assertSessionHasErrors('fields.home_path');
+        $this->assertSame('/s/1/quizavond', $domain->fresh()->home_path);
+
+        $this->actingAs($this->admin)->put("/admin/domains/{$domain->id}", [ 'fields' => [
+            'domain' => 'tickets.example.test',
+            'home_path' => '',
+        ] ])->assertRedirect(action('Admin\DomainController@index'));
+        $this->assertNull($domain->fresh()->home_path);
+    }
 }
