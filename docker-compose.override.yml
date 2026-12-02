@@ -1,0 +1,3 @@
+services:
+  webserver:
+    container_name: catlab-events-landing-page-past-events
