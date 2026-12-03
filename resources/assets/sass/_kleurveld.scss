@@ -563,6 +563,8 @@ h1.kv-series-h1 {
   .kv-price-unit { margin-left: 4px; font-size: 15px; color: $kv-muted; white-space: nowrap; }
   strike { display: block; font-size: 16px; color: $kv-muted; }
   strong strong { font-size: inherit; }
+  // A free-text line from the event (price_teaser) in place of the computed price.
+  .kv-price-teaser { display: block; font-size: 24px; line-height: 1.2; text-wrap: balance; }
 }
 
 .kv-price-details {

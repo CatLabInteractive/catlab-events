@@ -161,7 +161,9 @@
         <div class="kv-buybar" id="kv-buybar" aria-hidden="true">
             <div class="kv-buybar-text">
                 <strong>{{ $event->name }}</strong>
-                @if($willSell)
+                @if($willSell && $event->price_teaser)
+                    <span>{{ $event->price_teaser }}</span>
+                @elseif($willSell)
                     <span>vanaf {!! strip_tags($event->getFormattedPublishedPrice(false)) !!}</span>
                 @endif
             </div>

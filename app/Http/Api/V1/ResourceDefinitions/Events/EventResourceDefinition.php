@@ -246,6 +246,14 @@ class EventResourceDefinition extends BaseResourceDefinition
             ->writeable(true, true)
             ->number();
 
+        // Plain text that replaces the computed "Tickets vanaf" price line
+        // on the event page, e.g. "Quizzen vanaf €2 per speler". Empty means
+        // the computed line. It does not follow price changes.
+        $this->field('price_teaser')
+            ->visible()
+            ->writeable(true, true)
+            ->string();
+
         $this->field('include_ticket_fee')
             ->visible()
             ->writeable(false, true)

@@ -102,10 +102,14 @@
                     <div class="kv-buy-top">
                         @if($heroWillSell)
                             <p class="kv-price">
-                                <span class="kv-price-label">Tickets vanaf</span>
-                                <strong>{!! $heroEvent->getFormattedPublishedPrice(true) !!}</strong>
-                                @if($heroEvent->team_size)
-                                    <span class="kv-price-unit">per team</span>
+                                @if($heroEvent->price_teaser)
+                                    <strong class="kv-price-teaser">{{ $heroEvent->price_teaser }}</strong>
+                                @else
+                                    <span class="kv-price-label">Tickets vanaf</span>
+                                    <strong>{!! $heroEvent->getFormattedPublishedPrice(true) !!}</strong>
+                                    @if($heroEvent->team_size)
+                                        <span class="kv-price-unit">per team</span>
+                                    @endif
                                 @endif
                             </p>
                         @endif
