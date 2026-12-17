@@ -22,6 +22,25 @@
 
     @include('blocks.livestream-order-link', [ 'order' => $order ])
 
+    @if($playLink = $order->getAvailablePlayLink())
+        <div class="alert alert-success order-play-link">
+            <p><strong>Start de quiz</strong></p>
+            <p>
+                Open de link op het scherm waar iedereen naar kijkt, bijvoorbeeld een laptop of tv.
+                De quiz start pas na activatie, daarna kan je 72 uur spelen.
+            </p>
+            <p><a href="{{ $playLink }}" class="btn btn-success" target="_blank" rel="noopener">Start de quiz</a></p>
+            <div class="order-thanks-link">
+                <input type="text" readonly value="{{ $playLink }}" id="order-play-link" aria-label="Link om te spelen">
+                <button type="button" class="btn btn-default btn-sm" data-copy="#order-play-link">Kopieer</button>
+            </div>
+        </div>
+    @elseif($order->isAccepted() && $playableFrom = $order->getPlayableFrom())
+        <div class="alert alert-info">
+            <p>De quiz is speelbaar vanaf {{ $playableFrom->translatedFormat('j F Y') }}. Vanaf dan staat de link om te spelen hier.</p>
+        </div>
+    @endif
+
     <div class="invoice">
         <h3>Overzicht</h3>
         <table class="table">
