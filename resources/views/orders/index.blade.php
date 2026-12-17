@@ -32,6 +32,11 @@
                             if ($orderEvent && $orderEvent->venue) {
                                 $orderMeta[] = $orderEvent->venue->name;
                             }
+                            $playLink = $order->getAvailablePlayLink();
+                            $playableFrom = $order->isAccepted() ? $order->getPlayableFrom() : null;
+                            if ($playableFrom) {
+                                $orderMeta[] = 'Speelbaar vanaf ' . $playableFrom->translatedFormat('j F Y');
+                            }
                         ?>
                         <li class="kv-order {{ $orderEvent ? $orderEvent->getColourClass() : '' }} @if($order->isPending()) is-pending @endif">
                             <i class="kv-order-dot" aria-hidden="true"></i>
@@ -54,6 +59,12 @@
                                         Betaal nu
                                         <span class="kv-btn-dot" aria-hidden="true">&rarr;</span>
                                     </a>
+                                @elseif ($playLink)
+                                    <a href="{{ $playLink }}" class="kv-btn kv-btn-small" target="_blank" rel="noopener">
+                                        Speel de quiz
+                                        <span class="kv-btn-dot" aria-hidden="true">&rarr;</span>
+                                    </a>
+                                    <a href="{{ action('OrderController@view', $order->id ) }}" class="kv-order-link">Bekijken</a>
                                 @elseif ($order->isAccepted())
                                     <a href="{{ action('OrderController@view', $order->id ) }}" class="kv-order-link">Bekijken &rarr;</a>
                                 @else

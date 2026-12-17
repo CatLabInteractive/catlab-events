@@ -39,6 +39,7 @@ class OrderController extends Controller
 
         $orders = $user
             ->orders()
+            ->with([ 'event', 'ticketCategory.eventDates' ])
             ->where('state', '!=', Order::STATE_CANCELLED)
             ->orderBy('id', 'desc')
         ;
@@ -62,6 +63,7 @@ class OrderController extends Controller
         $this->authorize('view', $order);
 
         $order->synchronize();
+        $order->fetchMissingPlayUrl();
 
         $orderData = $order->getOrderData(true);
         return view(

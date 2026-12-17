@@ -417,6 +417,65 @@ class Order extends \CatLab\Charon\Laravel\Database\Model implements EuklesModel
     }
 
     /**
+     * When a paid at-home quiz only opens on a later date, that date. The
+     * play link is held back until then (the thanks page and my tickets say
+     * "speelbaar vanaf" instead).
+     *
+     * @return Carbon|null
+     */
+    public function getPlayableFrom()
+    {
+        if (!$this->play_link || !$this->ticketCategory) {
+            return null;
+        }
+
+        $firstStart = $this->ticketCategory->eventDates
+            ->pluck('startDate')
+            ->filter()
+            ->sort()
+            ->first();
+
+        return $firstStart && $firstStart->isFuture() ? Carbon::instance($firstStart) : null;
+    }
+
+    /**
+     * The link to play a QuizWitz campaign game, when the buyer may use it
+     * now: the order is paid and the quiz is open.
+     *
+     * @return string|null
+     */
+    public function getAvailablePlayLink()
+    {
+        if (!$this->isAccepted() || !$this->play_link || $this->getPlayableFrom()) {
+            return null;
+        }
+
+        return $this->play_link;
+    }
+
+    /**
+     * A paid campaign order whose play link never arrived (QuizWitz was down
+     * at confirmation): try once more, so the buyer can recover it.
+     */
+    public function fetchMissingPlayUrl()
+    {
+        if (!$this->isAccepted() || $this->play_link) {
+            return;
+        }
+
+        $event = $this->ticketCategory ? $this->ticketCategory->event : null;
+        if (!$event || !$event->campaign_id) {
+            return;
+        }
+
+        try {
+            $this->fetchPlayUrl();
+        } catch (\Throwable $e) {
+            \Log::warning('Could not fetch the play link of order ' . $this->id . ': ' . $e->getMessage());
+        }
+    }
+
+    /**
      * @throws \GuzzleHttp\Exception\GuzzleException
      */
     public function fetchPlayUrl()

@@ -1523,7 +1523,7 @@ a.kv-ticket:focus-visible { outline: 3px solid $kv-ink; outline-offset: 3px; }
   font-weight: 500;
 }
 
-.kv-order-action { grid-column: 2; }
+.kv-order-action { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
 
 .kv-order-link {
   font-size: 16px;
@@ -1551,7 +1551,7 @@ a.kv-ticket:focus-visible { outline: 3px solid $kv-ink; outline-offset: 3px; }
   }
 
   .kv-order-dot { margin-top: 0; align-self: start; margin-top: 8px; }
-  .kv-order-action { grid-column: 3; text-align: right; }
+  .kv-order-action { grid-column: 3; justify-content: flex-end; text-align: right; }
 }
 
 /* Keyboard focus on dark backgrounds (the base rule is in _kv-base). */
