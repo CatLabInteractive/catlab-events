@@ -16,7 +16,7 @@
     $startsLater = $firstDate && $firstDate->startDate && $firstDate->startDate->isFuture();
 
     // Packets whose quiz only opens on a later date get their link by mail on that date.
-    $playLink = $order->isAccepted() && $order->play_link && !($isPackage && $startsLater) ? $order->play_link : null;
+    $playLink = $order->getAvailablePlayLink();
 @endphp
 
 @section('bodyClass')kv-page {{ $event->getColourClass() }}@endsection
